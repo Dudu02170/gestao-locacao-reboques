@@ -22,3 +22,12 @@ Causa: `Rules.addPayment` inicializava saldo-anterior apenas quando `payments` e
 Esta correção parte da versão atual de `qa/test-automation` (PR #1 ainda aberto). O PR #2, de conflitos e inicialização, continua independente: não altera `domain.js` e não é duplicado aqui. Revisar/integrar #1 antes de atualizar a base da correção para main.
 A correção normaliza a trilha somente no próximo movimento de um saldo sem detalhamento. Não reconcilia automaticamente históricos não vazios já inconsistentes. Avaliar esses casos separadamente, com evidências e sem alterar dados reais.
 Limites: regras e interface reais, com `cloud.js` simulado nos cenários autenticados. Sem Firebase, pagamento ou estorno real, autorização, upload ou concorrência real. Não existe back-end Java neste produto.
+
+
+## Consulta de disponibilidade por período
+
+Na agenda, o usuário informa retirada e devolução e consulta toda a frota sem criar reservas. A consulta compartilha a validação de intervalo/conflitos com `Rules.rentalError`, preservando a validação de preço do formulário de reserva. Horários adjacentes são permitidos; sobreposição e devolução efetivamente atrasada bloqueiam. Canceladas/concluídas não bloqueiam.
+
+Critérios: mostrar situação por reboque/placa e motivo do bloqueio; rejeitar período ausente/igual/invertido; remover a tabela ao alterar o período; corrigir permite nova consulta. Nenhuma consulta altera a memória, a persistência ou os registros existentes. A disponibilidade deve ser conferida novamente ao reservar.
+
+Seis testes Node novos executam as regras reais, com relógio fixo para atrasos; três cenários Selenium verificam consulta/limites, invalidação/recuperação e estados. O modo QA explícito `?qaAvailability=states` acrescenta somente dados fictícios para atraso/conclusão/cancelamento; a fixture padrão permanece intacta. Controles de data são preenchidos via ISO no DOM + eventos input, sem validar o calendário visual. Validação integral e logs devem ser conferidos no PR #3. Sem Firebase real, autorização, concorrência ou backend Java. O PR #2 independente não foi incorporado.

@@ -143,3 +143,49 @@ scenario('estorno superior ao recebido bloqueia formulario sem gravar',async p=>
  assert.deepEqual(await p.driver.executeScript('return window.__qaState()'),original,
   'estorno rejeitado não deve mudar saldo nem pagamentos');
 });
+
+async function availability(p,start,end){
+ await p.driver.executeScript(`for(const [name,value] of Object.entries(arguments[0])){
+  const input=document.querySelector('#availabilityForm [name="'+name+'"]');input.value=value;
+  input.dispatchEvent(new Event('input',{bubbles:true}));
+ }`,{start,end});
+ await p.click('#availabilityForm button[type="submit"]');
+}
+async function availabilityState(p){
+ return p.driver.executeScript('return {saved:window.__qaState(),memory:state,saves:window.__qaSaves}');
+}
+async function availabilityStatuses(p){
+ return p.driver.executeScript(`return [...document.querySelectorAll('#availabilityResults tbody tr')].map(r=>r.cells[1].textContent)`);
+}
+scenario('consulta de disponibilidade combina intervalo e frota sem gravar reservas',async p=>{
+ await open(p);await p.click('[data-page="agenda"]');const before=await availabilityState(p);
+ await availability(p,'2099-01-10T08:00','2099-01-10T12:00');
+ assert.deepEqual(await availabilityStatuses(p),['Indisponível','Disponível','Disponível','Disponível']);
+ await p.waitText('#availabilityResults','ABC1D23');await p.waitText('#availabilityResults','já está reservado');
+ await availability(p,'2099-01-10T13:00','2099-01-10T14:00');
+ assert.deepEqual(await availabilityStatuses(p),Array(4).fill('Disponível'));
+ await availability(p,'2099-01-10T12:59','2099-01-10T14:00');
+ assert.deepEqual(await availabilityStatuses(p),['Indisponível','Disponível','Disponível','Disponível']);
+ assert.deepEqual(await availabilityState(p),before,'consultar nao altera memoria nem persistencia');
+});
+scenario('alterar periodo remove resultado antigo e consulta invalida permite recuperar',async p=>{
+ await open(p);await p.click('[data-page="agenda"]');const before=await availabilityState(p);
+ await availability(p,'2099-01-10T13:00','2099-01-10T14:00');assert.equal((await availabilityStatuses(p)).length,4);
+ // Controles de data usam ISO + input, como os cenários existentes, sem depender do calendário regional.
+ await p.driver.executeScript(`const input=document.querySelector('#availabilityForm [name="start"]');input.value='2098-01-01T07:00';input.dispatchEvent(new Event('input',{bubbles:true}));`);
+ await p.waitText('#availabilityResults','Período alterado');assert.deepEqual(await availabilityStatuses(p),[]);
+ for(const [start,end] of [['2099-01-10T14:00','2099-01-10T13:00'],['2099-01-10T13:00','2099-01-10T13:00'],['','2099-01-10T13:00']]){
+  await availability(p,start,end);await p.waitText('#availabilityResults [role="alert"]','posterior à retirada');
+  assert.deepEqual(await availabilityStatuses(p),[]);
+ }
+ await availability(p,'2099-01-11T07:00','2099-01-11T13:00');assert.deepEqual(await availabilityStatuses(p),Array(4).fill('Disponível'));
+ assert.deepEqual(await availabilityState(p),before);
+});
+scenario('consulta bloqueia devolucao atrasada e ignora concluidas e canceladas',async p=>{
+ await p.open('/?qaAvailability=states');await p.waitText('#cloud-status','Sandbox QA');
+ await p.click('[data-page="agenda"]');const before=await availabilityState(p);
+ await availability(p,'2099-01-10T08:00','2099-01-10T12:00');
+ assert.deepEqual(await availabilityStatuses(p),['Indisponível','Indisponível','Disponível','Disponível']);
+ await p.waitText('#availabilityResults','Confirme a devolução atrasada');
+ assert.deepEqual(await availabilityState(p),before);
+});
