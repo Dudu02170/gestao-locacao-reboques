@@ -189,3 +189,41 @@ scenario('consulta bloqueia devolucao atrasada e ignora concluidas e canceladas'
  await p.waitText('#availabilityResults','Confirme a devolução atrasada');
  assert.deepEqual(await availabilityState(p),before);
 });
+
+async function openRentalFilters(p){
+ await p.open('/?qaRentals=filters');await p.waitText('#cloud-status','Sandbox QA');
+ await p.click('[data-page="agenda"]');
+}
+async function rentalIds(p){
+ return p.driver.executeScript(`return [...document.querySelectorAll('#registeredRentals [data-rental-id]')].map(r=>Number(r.dataset.rentalId))`);
+}
+scenario('locacoes filtram cada situacao e preservam dados financeiros',async p=>{
+ await openRentalFilters(p);const before=await availabilityState(p);
+ assert.deepEqual(await rentalIds(p),[103,102,101,100]);
+ for(const [status,id] of [['Reservada',100],['Em locação',101],['Concluída',102],['Cancelada',103]]){
+  await p.select('#rentalStatus',status);assert.deepEqual(await rentalIds(p),[id]);
+  await p.waitText('#rentalCount','1 de 4 locações');
+ }
+ await p.click('#registeredRentals button');await p.waitText('#modal','Cancelada');
+ assert.deepEqual(await availabilityState(p),before);
+});
+scenario('busca de locacoes combina cliente sem acentos placa e situacao',async p=>{
+ await openRentalFilters(p);const before=await availabilityState(p);
+ await p.fill('#rentalSearch','  JOAO  ');assert.deepEqual(await rentalIds(p),[103,102,101]);
+ await p.select('#rentalStatus','Concluída');assert.deepEqual(await rentalIds(p),[102]);
+ await p.fill('#rentalSearch','xyz3a45');assert.deepEqual(await rentalIds(p),[102]);
+ await p.fill('#rentalSearch','car3b67');assert.deepEqual(await rentalIds(p),[102]);
+ await p.select('#rentalStatus','');await p.fill('#rentalSearch','fazendinha 01');assert.deepEqual(await rentalIds(p),[100]);
+ assert.deepEqual(await availabilityState(p),before);
+});
+scenario('busca vazia de locacoes informa resultado e limpar restaura lista',async p=>{
+ await openRentalFilters(p);const before=await availabilityState(p);
+ await p.fill('#rentalSearch','<img src=x onerror=alert(1)>');await p.select('#rentalStatus','Reservada');
+ assert.deepEqual(await rentalIds(p),[]);await p.waitText('#registeredRentals','Nenhuma locação encontrada');
+ await p.waitText('#rentalCount','0 de 4 locações');
+ await p.click('#clearRentalFilters');assert.deepEqual(await rentalIds(p),[103,102,101,100]);
+ assert.equal(await (await p.element('#rentalSearch')).getAttribute('value'),'');
+ assert.equal(await (await p.element('#rentalStatus')).getAttribute('value'),'');
+ await p.waitText('#rentalCount','4 de 4 locações');
+ assert.deepEqual(await availabilityState(p),before);
+});

@@ -9,6 +9,7 @@ Sistema web para uma locadora de reboques controlar **agenda, clientes, frota e 
 - **Visão geral:** retiradas e devoluções do dia, locações em andamento, atrasos e saldo a receber, com navegação por semana.
 - **Agenda e locações:** reserva por reboque e por período (meio período ou integral), com bloqueio de conflito de horário e de reboque com devolução atrasada.
 - **Disponibilidade por período:** consulta da frota por retirada/devolução desejadas, com conflitos de horário e devoluções atrasadas. Somente leitura; não cria reservas.
+- **Locações registradas:** filtros combinados por situação e busca sem distinção de acentos/maiúsculas por cliente, reboque e placas; contagem, estado vazio e limpeza sem alterar reservas ou valores.
 - **Clientes:** cadastro com dois telefones, contato extra e endereço; vários veículos por cliente (placa no padrão antigo ou Mercosul); conferência da CNH com validade.
 - **Retirada e devolução:** checklists obrigatórios (documentos, placa, engate, iluminação, pneus), registro do horário real e de adicionais combinados.
 - **Recebimentos:** pagamentos parciais e estornos (Pix, dinheiro, cartão, transferência), com saldo calculado em centavos para evitar erro de arredondamento.
