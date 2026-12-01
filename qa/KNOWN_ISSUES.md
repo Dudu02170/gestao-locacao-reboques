@@ -34,3 +34,10 @@ Seis testes Node novos executam as regras reais, com relógio fixo para atrasos;
 
 ## Filtros de locações registradas
 Entrega: situação e busca por cliente (atual ou snapshot), reboque e placas dos snapshots, ignorando acentos e maiúsculas. Critérios: combinar filtros, exibir contagem e resultado vazio, limpar para restaurar a ordem original e continuar abrindo detalhes. Apenas leitura; não alterar reservas, valores ou persistência. Três cenários Selenium com fixture isolada `?qaRentals=filters`. Filtros são locais à tela e reiniciam ao renderizar a agenda. Não valida Firebase real.
+
+## Consultar locações registradas por período
+Entrega: De/Até por dias inclusivos do intervalo registrado [retirada, devolução], incluindo locação que começa antes/termina depois do período. Cada limite é independente; igualdade consulta um único dia. Combina com busca/situação e mantém ordem original. Canceladas/concluídas seguem consultáveis pelo intervalo original; não é consulta de disponibilidade nem ocupação real.
+
+Critérios: bordas de retirada/devolução e travessia do período incluídas; resultado vazio, período invertido sem linhas antigas, correção/limpeza recuperam consulta. Limpar remove todos os filtros. Sem limites, dados legados mantêm comportamento anterior; com limite, intervalo sem formato ISO válido é excluído da consulta, sem alterar/migrar registro. Datas seguem o texto armazenado, sem conversão de fuso. Filtrar não grava nem altera reservas/financeiro/histórico.
+
+Três novos Selenium, total 26, com os 23 anteriores mantidos e os 13 testes Node existentes. Dados adicionais somente em ?qaRentals=periods; fixtures padrão/estados/filtros anteriores preservadas. Datas são preenchidas via ISO no DOM + input, sem validar calendário visual. Verificação local do render real e fixture; sintaxe/regras/diff; resultado/logs no PR #3/Actions. Firestore/cloud em memória, sem Firebase, autorização, pagamento, concorrência ou backend Java reais. Mesma branch fix/saldo-legado, dependente do PR #1 aberto; PR #2 independente não incorporado; sem merge/force-push.

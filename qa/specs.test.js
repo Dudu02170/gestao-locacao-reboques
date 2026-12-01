@@ -227,3 +227,47 @@ scenario('busca vazia de locacoes informa resultado e limpar restaura lista',asy
  await p.waitText('#rentalCount','4 de 4 locações');
  assert.deepEqual(await availabilityState(p),before);
 });
+
+async function openRentalPeriods(p){
+ await p.open('/?qaRentals=periods');await p.waitText('#cloud-status','Sandbox QA');await p.click('[data-page="agenda"]');
+}
+async function rentalPeriod(p,from,until){
+ await p.driver.executeScript(`for(const [id,value] of Object.entries(arguments[0])){
+  const input=document.getElementById(id);input.value=value;input.dispatchEvent(new Event('input',{bubbles:true}));
+ }`,{rentalFrom:from,rentalUntil:until});
+}
+scenario('periodo de locacoes inclui bordas travessia e limites independentes sem alterar dados',async p=>{
+ await openRentalPeriods(p);const before=await availabilityState(p);
+ for(const [from,until,ids] of [
+  ['2099-01-12','2099-01-12',[101,100]],
+  ['2099-01-11','2099-01-11',[100]],
+  ['2099-01-09','2099-01-10',[103,100]],
+  ['2099-01-13','',[102]],
+  ['','2099-01-09',[103]],
+  ['2099-01-14','2099-01-14',[102]],
+  ['2099-01-15','2099-01-15',[]]
+ ]){
+  await rentalPeriod(p,from,until);assert.deepEqual(await rentalIds(p),ids);
+  await p.waitText('#rentalCount',ids.length+' de 4 locações');
+ }
+ await p.waitText('#registeredRentals','Nenhuma locação encontrada');assert.deepEqual(await availabilityState(p),before);
+});
+scenario('periodo combina situacao busca e limpar restaura filtros e ordem',async p=>{
+ await openRentalPeriods(p);const before=await availabilityState(p);await rentalPeriod(p,'2099-01-12','2099-01-12');
+ await p.select('#rentalStatus','Reservada');assert.deepEqual(await rentalIds(p),[100]);
+ await p.select('#rentalStatus','Em locação');assert.deepEqual(await rentalIds(p),[101]);
+ await p.fill('#rentalSearch','FAZENDINHA 02');assert.deepEqual(await rentalIds(p),[101]);
+ await p.fill('#rentalSearch','Fazendinha 01');assert.deepEqual(await rentalIds(p),[]);
+ await p.click('#clearRentalFilters');assert.deepEqual(await rentalIds(p),[103,102,101,100]);
+ for(const id of ['rentalFrom','rentalUntil','rentalSearch','rentalStatus'])assert.equal(await (await p.element('#'+id)).getAttribute('value'),'');
+ assert.equal(await p.driver.executeScript('return document.getElementById("rentalPeriodError").hidden'),true);
+ assert.deepEqual(await availabilityState(p),before);
+});
+scenario('periodo invertido remove resultado antigo e correcao ou limpeza recuperam consulta',async p=>{
+ await openRentalPeriods(p);const before=await availabilityState(p);await rentalPeriod(p,'2099-01-12','2099-01-12');assert.deepEqual(await rentalIds(p),[101,100]);
+ await rentalPeriod(p,'2099-01-14','2099-01-10');await p.waitText('#rentalPeriodError','igual ou posterior');assert.deepEqual(await rentalIds(p),[]);
+ await p.waitText('#rentalCount','Período inválido');await p.waitText('#registeredRentals','Corrija o período');
+ await rentalPeriod(p,'2099-01-14','2099-01-14');assert.deepEqual(await rentalIds(p),[102]);assert.equal(await p.driver.executeScript('return document.getElementById("rentalPeriodError").hidden'),true);
+ await rentalPeriod(p,'2099-01-14','2099-01-10');await p.click('#clearRentalFilters');assert.deepEqual(await rentalIds(p),[103,102,101,100]);
+ assert.equal(await p.driver.executeScript('return document.getElementById("rentalPeriodError").hidden'),true);assert.deepEqual(await availabilityState(p),before);
+});
