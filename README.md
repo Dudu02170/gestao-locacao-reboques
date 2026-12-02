@@ -56,3 +56,5 @@ JavaScript · HTML · CSS · Firebase Authentication · Cloud Firestore · Fireb
 ## Autor
 
 **Eduardo Consul** · [LinkedIn](https://www.linkedin.com/in/eduardo-consul/) · [GitHub](https://github.com/Dudu02170)
+
+Na agenda, o resumo das locações exibidas acompanha busca, situação e período: quantidade por situação e saldo pendente das não canceladas, incluindo concluídas. O saldo usa o valor integral de cada locação, sem rateio pelos dias consultados; não é um relatório de caixa.

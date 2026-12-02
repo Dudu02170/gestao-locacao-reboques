@@ -5,7 +5,7 @@ cd qa
 npm install
 npm test
 ```
-26 cenários Selenium: bloqueio sem configuração Firebase (cloud.js real), busca por placa, contatos duplicados, reserva com snapshots, limites e sobreposição de intervalos, pagamento, limite de saldo, falha de persistência, estorno antes do cancelamento, reconciliação da trilha financeira e disponibilidade por período (limites, erro/recuperação, atraso e estados inativos).
+29 cenários Selenium: bloqueio sem configuração Firebase (cloud.js real), busca por placa, contatos duplicados, reserva com snapshots, limites e sobreposição de intervalos, pagamento, limite de saldo, falha de persistência, estorno antes do cancelamento, reconciliação da trilha financeira e disponibilidade por período (limites, erro/recuperação, atraso e estados inativos).
 Nas rotas normais, o servidor substitui apenas cloud.js por persistência em memória com cliente/veículo/reserva fictícios; app.js, domain.js, management.js e telas são reais. Não modifica arquivos da aplicação.
 O modo ?qaMode=locked usa o cloud.js original sem configuração Firebase. Nenhum dado real é usado.
 Limites: a sessão do cenário simulado não testa autenticação/autorização do Firebase nem concorrência real ou upload. Testes de integração desses serviços ficam para um ambiente Firebase Emulator.
@@ -19,10 +19,13 @@ QA-REB-001: no primeiro movimento de um saldo legado com histórico vazio, a reg
 No CI, as regras e o Selenium são executados em etapas distintas. Relatórios em `reports/payments.xml` e `reports/results.xml`; a aprovação local de regras não substitui a validação de interface.
 
 ## Regressão de disponibilidade
-`node --test qa/payments.test.cjs qa/availability.test.cjs` executa 13 testes de regras reais: sete financeiros existentes e seis da consulta/validação compartilhada. Abrange limites adjacentes, sobreposição de um minuto, intervalo envolvente, estados inativos, outro reboque, atraso real com relógio fixo, períodos inválidos, exclusão da própria reserva em edição, preço e imutabilidade. CI executa ambos em `reports/payments.xml` e 26 cenários Selenium em `reports/results.xml`.
+`node --test qa/payments.test.cjs qa/availability.test.cjs` executa 13 testes de regras reais: sete financeiros existentes e seis da consulta/validação compartilhada. Abrange limites adjacentes, sobreposição de um minuto, intervalo envolvente, estados inativos, outro reboque, atraso real com relógio fixo, períodos inválidos, exclusão da própria reserva em edição, preço e imutabilidade. CI executa ambos em `reports/payments.xml` e 29 cenários Selenium em `reports/results.xml`.
 
 ## Filtros de locações
 Três cenários novos verificam os quatro estados, abertura dos detalhes, busca normalizada por cliente/reboque/placas, combinação de filtros, resultado vazio e limpeza. Cada cenário compara estado em memória, persistido e chamadas de gravação. Dados extras somente em `?qaRentals=filters`; fixture padrão preservada. Filtros reiniciam ao renderizar/navegar a agenda.
 
 ## Período das locações registradas
 Três regressões novas (26 Selenium no total): bordas/travessia/limites independentes/resultado vazio; combinação com situação/busca e limpeza; inversão sem resultado obsoleto e recuperação. Cada cenário compara memória, persistência e gravações. Fixture explícita ?qaRentals=periods, mantendo os modos anteriores e dependências. Controles ISO no DOM + input, sem validar calendário visual ou fuso diferente; 13 regras Node existentes permanecem. Consulta não altera dados nem valida Firebase real. Critérios/limites em KNOWN_ISSUES.md.
+
+## Resumo do resultado da consulta
+Três cenários adicionais (29 Selenium + 13 regras Node) verificam quantidades por estado e saldo não cancelado do conjunto filtrado, incluindo vazio/limpeza, datas inválidas sem totais obsoletos e pagamento fracionário com falha/retry. Os 26 anteriores, fixtures e adaptador existentes permanecem. Consulta sem escrita e preservação integral de estado são conferidas; pagamento é simulado em cloud.js, sem serviço financeiro/Firebase real. Critérios/limites em KNOWN_ISSUES.md; evidências no PR #3/Actions.

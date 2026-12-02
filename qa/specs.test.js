@@ -271,3 +271,49 @@ scenario('periodo invertido remove resultado antigo e correcao ou limpeza recupe
  await rentalPeriod(p,'2099-01-14','2099-01-10');await p.click('#clearRentalFilters');assert.deepEqual(await rentalIds(p),[103,102,101,100]);
  assert.equal(await p.driver.executeScript('return document.getElementById("rentalPeriodError").hidden'),true);assert.deepEqual(await availabilityState(p),before);
 });
+
+async function rentalSummary(p){
+ return p.driver.executeScript(`const summary=document.getElementById('rentalSummary');return {
+  hidden:summary.hidden,counts:[...summary.querySelectorAll('[data-summary-status]')].map(e=>Number(e.textContent)),
+  balance:summary.querySelector('[data-summary-balance]')?.textContent.replace(/\\s/g,'')??null
+ };`);
+}
+scenario('resumo das locacoes acompanha situacao e busca sem incluir saldo de canceladas',async p=>{
+ await openRentalFilters(p);const before=await availabilityState(p);
+ assert.deepEqual(await rentalSummary(p),{hidden:false,counts:[1,1,1,1],balance:'R$210,00'});
+ for(const [status,counts,balance] of [
+  ['Reservada',[1,0,0,0],'R$70,00'],['Em locação',[0,1,0,0],'R$70,00'],
+  ['Concluída',[0,0,1,0],'R$70,00'],['Cancelada',[0,0,0,1],'R$0,00']
+ ]){
+  await p.select('#rentalStatus',status);assert.deepEqual(await rentalSummary(p),{hidden:false,counts,balance});
+ }
+ await p.select('#rentalStatus','');await p.fill('#rentalSearch','JOAO');
+ assert.deepEqual(await rentalSummary(p),{hidden:false,counts:[0,1,1,1],balance:'R$140,00'});
+ await p.fill('#rentalSearch','sem correspondencia QA');assert.deepEqual(await rentalSummary(p),{hidden:false,counts:[0,0,0,0],balance:'R$0,00'});
+ await p.click('#clearRentalFilters');assert.deepEqual(await rentalSummary(p),{hidden:false,counts:[1,1,1,1],balance:'R$210,00'});
+ assert.deepEqual(await availabilityState(p),before);
+});
+scenario('resumo respeita periodo remove totais obsoletos na inversao e recupera consulta',async p=>{
+ await openRentalPeriods(p);const before=await availabilityState(p);
+ await rentalPeriod(p,'2099-01-12','2099-01-12');assert.deepEqual(await rentalSummary(p),{hidden:false,counts:[1,1,0,0],balance:'R$140,00'});
+ await p.select('#rentalStatus','Reservada');assert.deepEqual(await rentalSummary(p),{hidden:false,counts:[1,0,0,0],balance:'R$70,00'});
+ await rentalPeriod(p,'2099-01-14','2099-01-10');assert.deepEqual(await rentalSummary(p),{hidden:true,counts:[],balance:null});
+ await p.waitText('#rentalPeriodError','igual ou posterior');
+ await p.select('#rentalStatus','Concluída');await rentalPeriod(p,'2099-01-14','2099-01-14');
+ assert.deepEqual(await rentalSummary(p),{hidden:false,counts:[0,0,1,0],balance:'R$70,00'});
+ await p.click('#clearRentalFilters');assert.deepEqual(await rentalSummary(p),{hidden:false,counts:[1,1,1,1],balance:'R$210,00'});
+ assert.deepEqual(await availabilityState(p),before);
+});
+scenario('resumo conserva saldo quando pagamento falha e recalcula centavos apos confirmar',async p=>{
+ await open(p);await p.click('[data-page="agenda"]');const before=await availabilityState(p);
+ assert.deepEqual(await rentalSummary(p),{hidden:false,counts:[1,0,0,0],balance:'R$70,00'});
+ await p.click('#registeredRentals button');await p.click('button[onclick="payment(100)"]');await p.fill('#pay [name="amount"]','30.15');
+ await p.driver.executeScript('window.__qaFailNext=true');await p.click('#pay button.primary');await p.waitText('#formError','Falha simulada de persistência');
+ assert.deepEqual(await availabilityState(p),before);assert.deepEqual(await rentalSummary(p),{hidden:false,counts:[1,0,0,0],balance:'R$70,00'});
+ await p.click('#pay button.primary');await p.waitText('#toast','Pagamento registrado.');
+ const after=await availabilityState(p);assert.equal(after.saved.rentals[0].paid,50.15);assert.equal(after.saves.length,1);
+ assert.deepEqual(after.saved.clients,before.saved.clients);assert.deepEqual(after.saved.fleet,before.saved.fleet);assert.deepEqual(after.memory,after.saved);
+ assert.deepEqual(await rentalSummary(p),{hidden:false,counts:[1,0,0,0],balance:'R$39,85'});
+ await p.click('#modal button[aria-label="Fechar"]');await p.select('#rentalStatus','Reservada');
+ assert.deepEqual(await rentalSummary(p),{hidden:false,counts:[1,0,0,0],balance:'R$39,85'});assert.deepEqual(await availabilityState(p),after);
+});
