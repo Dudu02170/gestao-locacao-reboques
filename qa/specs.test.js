@@ -345,7 +345,7 @@ scenario('redesenho conserva periodo invalido e limpar ou sair da agenda reinici
  await p.click('#clearRentalFilters');await p.click('[data-page="agenda"]');
  const empty={rentalSearch:'',rentalStatus:'',rentalFrom:'',rentalUntil:''};assert.deepEqual(await rentalFilterValues(p),empty);
  assert.deepEqual(await rentalIds(p),[103,102,101,100]);assert.deepEqual(await rentalSummary(p),{hidden:false,counts:[1,1,1,1],balance:'R$210,00'});
- await p.fill('#rentalSearch','Joao');await p.select('#rentalStatus','Concluída');await rentalPeriod(p,'2099-01-14','2099-01-14');
+ await p.fill('#rentalSearch','Cliente QA');await p.select('#rentalStatus','Concluída');await rentalPeriod(p,'2099-01-14','2099-01-14');
  assert.deepEqual(await rentalIds(p),[102]);await p.click('[data-page="frota"]');await p.click('[data-page="agenda"]');
  assert.deepEqual(await rentalFilterValues(p),empty);assert.deepEqual(await rentalIds(p),[103,102,101,100]);
  assert.deepEqual(await availabilityState(p),before);
