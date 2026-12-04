@@ -60,3 +60,14 @@ Limites: preserva somente controles já existentes ao redesenhar a agenda, sem p
 
 ### Correção da entrada do cenário novo
 Primeiro CI desta etapa: 13/13 regras e 30/31 Selenium aprovados (47133175736). O novo cenário de saída da agenda buscava João, nome exclusivo da fixture filters, mas abria periods, cujo cliente é Cliente QA. A entrada de busca passa a usar o nome realmente declarado em periods, mantendo a asserção exata [102], a limpeza ao sair/voltar e a preservação integral dos dados. Aplicação/fixtures/suporte e 29 regressões anteriores não mudam. Nova execução integral no PR #3.
+
+## QA-REB-002 — Calendário trata devolução futura como atraso
+Reconfirmado em e7472d3: drawSchedule aplica held quando uma locação Em locação termina antes do horário consultado, sem comparar com o relógio atual. Assim bloqueia dias posteriores a uma devolução ainda futura, embora Rules.availabilityError já permita essa consulta. A sonda do render real com relógio/DOM mínimos confirmou dois slots indevidamente bloqueados; não é navegador/Firebase.
+
+Correção: held exige fim anterior ao now capturado uma vez no redesenho, além de fim anterior ou igual ao início do slot. Essa igualdade mantém o bloqueio de um atraso real na borda exata, como na regra por período. Sobreposições ativas continuam bloqueadas; concluídas/canceladas continuam sem bloquear. Não registra devolução automaticamente nem reserva/libera dados reais.
+
+Aceitação: calendário de dia posterior ao fim ainda futuro concorda com consulta por período e abre rascunho de reserva na unidade/horários corretos, sem gravar ao cancelar. Sobreposição no dia do fim continua ocupada. Devolução realmente atrasada mantém slots de confirmação, abre a locação existente e concorda com indisponibilidade por período. Dados/snapshots/financeiro permanecem intactos.
+
+Dois Selenium novos, 33 no total, mantêm os 31 anteriores. Usam as fixtures periods/states existentes, sem mudar adaptadores/fixtures/suporte/dependências. Um Node adicional executa o render real com DOM mínimo e relógio fixo em seis vetores, incluindo fim exato às 7h/13h30 e estados inativos; não é integração de navegador. Mantém as 13 regras anteriores: 14 Node ao todo. Sintaxe e reprodução isolada verificadas; conferir Actions/logs no PR #3 antes de declarar aprovado.
+
+Limites: Selenium usa cloud.js em memória e dados fictícios; não valida Firebase/autorização/pagamentos/concorrência reais nem calendário visual nativo (datas ISO + change). Sem backend Java existente, serviço/dependência/migração nova ou mensagem externa. Disponibilidade depende do estado observado e precisa ser conferida novamente ao salvar. Mesma branch fix/saldo-legado/PR #3, dependente do PR #1 aberto e fora da main; PR #2 independente não incorporado, sem merge/force-push.

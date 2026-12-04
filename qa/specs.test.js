@@ -350,3 +350,38 @@ scenario('redesenho conserva periodo invalido e limpar ou sair da agenda reinici
  assert.deepEqual(await rentalFilterValues(p),empty);assert.deepEqual(await rentalIds(p),[103,102,101,100]);
  assert.deepEqual(await availabilityState(p),before);
 });
+
+async function calendarDay(p,value){
+ await p.driver.executeScript('const e=document.getElementById("agendaDate");e.value=arguments[0];e.dispatchEvent(new Event("change",{bubbles:true}));',value);
+}
+const calendarSlots=p=>p.driver.executeScript('return [...document.querySelectorAll("#schedule .slot")].map(e=>({busy:e.classList.contains("busy"),action:e.getAttribute("onclick"),text:e.textContent}))');
+async function clickCalendarSlot(p,index){
+ const slots=await p.driver.findElements({css:'#schedule .slot'});
+ await p.driver.executeScript('arguments[0].scrollIntoView({block:"center",inline:"nearest"})',slots[index]);await slots[index].click();
+}
+scenario('calendario permite periodo apos devolucao ainda futura e concorda com consulta',async p=>{
+ await openRentalPeriods(p);const before=await availabilityState(p);
+ await calendarDay(p,'2099-01-12');
+ assert.deepEqual((await calendarSlots(p)).map(s=>s.busy),[true,false,false,true,false,false,false,false],'sobreposicoes reais continuam bloqueadas');
+ await calendarDay(p,'2099-01-13');
+ const slots=await calendarSlots(p);assert.equal(slots.length,8);assert.deepEqual(slots.map(s=>s.busy),Array(8).fill(false));
+ assert.equal(slots.some(s=>s.text.includes('Confirmar devolução')),false);
+ await availability(p,'2099-01-13T07:00','2099-01-13T13:00');
+ assert.deepEqual(await availabilityStatuses(p),Array(4).fill('Disponível'));
+ assert.deepEqual(await availabilityState(p),before);
+ await clickCalendarSlot(p,2);await p.element('#rf');
+ for(const [name,value]of Object.entries({fleet:'2',start:'2099-01-13T07:00',end:'2099-01-13T13:00',mode:'manha'}))
+  assert.equal(await (await p.element('#rf [name="'+name+'"]')).getAttribute('value'),value);
+ await p.click('#rf button[type="button"][onclick="closeModal()"]');
+ assert.deepEqual(await availabilityState(p),before,'abrir e cancelar reserva nao grava');
+});
+scenario('calendario conserva bloqueio de devolucao realmente atrasada sem afetar inativas',async p=>{
+ await p.open('/?qaAvailability=states');await p.waitText('#cloud-status','Sandbox QA');await p.click('[data-page="agenda"]');
+ const before=await availabilityState(p);await calendarDay(p,'2099-01-13');
+ const slots=await calendarSlots(p);assert.deepEqual(slots.map(s=>s.busy),[false,false,true,true,false,false,false,false]);
+ for(const slot of slots.slice(2,4)){assert.ok(slot.text.includes('Confirmar devolução'));assert.equal(slot.action,'detail(101)');}
+ await availability(p,'2099-01-13T07:00','2099-01-13T13:00');
+ assert.deepEqual(await availabilityStatuses(p),['Disponível','Indisponível','Disponível','Disponível']);await p.waitText('#availabilityResults','Confirme a devolução atrasada');
+ await clickCalendarSlot(p,2);await p.waitText('#modal','Em locação');assert.equal((await p.driver.findElements({css:'#rf'})).length,0);
+ await p.click('#modal button[aria-label="Fechar"]');assert.deepEqual(await availabilityState(p),before);
+});

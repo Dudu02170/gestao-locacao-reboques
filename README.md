@@ -60,3 +60,5 @@ JavaScript · HTML · CSS · Firebase Authentication · Cloud Firestore · Fireb
 Na agenda, o resumo das locações exibidas acompanha busca, situação e período: quantidade por situação e saldo pendente das não canceladas, incluindo concluídas. O saldo usa o valor integral de cada locação, sem rateio pelos dias consultados; não é um relatório de caixa.
 
 Ao redesenhar a agenda após uma gravação, a consulta de locações mantém busca, situação e período, recalculando lista e resumo com os dados atuais. Limpar filtros continua removendo todos os critérios; sair da agenda e voltar reinicia a consulta. Os critérios não são gravados nem persistem entre recargas.
+
+O calendário diário só exige confirmar uma devolução pendente como atraso quando o horário previsto já passou. Uma devolução ainda futura não bloqueia automaticamente os horários posteriores; sobreposições de reservas continuam impedidas. A consulta por período e a validação ao reservar mantêm suas regras existentes.

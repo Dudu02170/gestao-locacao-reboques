@@ -44,3 +44,33 @@ test('consulta e reserva concordam sem modificar periodos ou registros',()=>{
   assert.deepEqual({v,rs},before);
  }
 });
+
+test('grade do calendario distingue atraso real devolucao futura e borda adjacente sem alterar dados',()=>{
+ const source=readFileSync(join(__dirname,'../app.js'),'utf8');
+ const start=source.indexOf('function drawSchedule(){'),end=source.indexOf('function clients(){',start);
+ assert.ok(start>=0&&end>start,'Render real do calendario localizado');
+ const draw=source.slice(start,end);
+ class FixedDate extends Date {constructor(...args){super(...(args.length?args:['2026-12-04T12:00:00']));}}
+ for(const [finish,status,date,held,busy]of [
+  ['2026-12-05T07:00','Em locação','2026-12-06',0,0],
+  ['2026-12-05T13:00','Em locação','2026-12-05',0,1],
+  ['2026-12-03T07:00','Em locação','2026-12-03',2,2],
+  ['2026-12-03T13:30','Em locação','2026-12-03',1,2],
+  ['2026-12-03T07:00','Concluída','2026-12-03',0,0],
+  ['2026-12-03T07:00','Cancelada','2026-12-03',0,0]
+ ]){
+  const nodes={agendaDate:{value:date},schedule:{innerHTML:''}};
+  const state={fleet:[{id:1}],rentals:[{id:101,fleet:1,status,start:'2026-12-01T07:00',end:finish,client:1}]},before=structuredClone(state);
+  // DOM mínimo para executar o render exportado; não é navegador ou Firebase.
+  vm.runInNewContext(draw+';drawSchedule();',{
+   $:selector=>nodes[selector.slice(1)],state,Date:FixedDate,
+   active:r=>!['Concluída','Cancelada'].includes(r.status),
+   fleetLabel:()=> 'Reboque QA',client:()=>({name:'Cliente QA'}),esc:String,hour:s=>s.slice(11,16)
+  });
+  const html=nodes.schedule.innerHTML,context=finish+' / '+status+' / '+date;
+  assert.equal((html.match(/Confirmar devolução/g)||[]).length,held,context);
+  assert.equal((html.match(/slot busy/g)||[]).length,busy,context);
+  assert.equal((html.match(/＋ Disponível/g)||[]).length,2-busy,context);
+  assert.deepEqual(state,before,context+' deve ser consulta sem mutação');
+ }
+});
