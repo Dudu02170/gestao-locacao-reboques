@@ -385,3 +385,56 @@ scenario('calendario conserva bloqueio de devolucao realmente atrasada sem afeta
  await clickCalendarSlot(p,2);await p.waitText('#modal','Em locação');assert.equal((await p.driver.findElements({css:'#rf'})).length,0);
  await p.click('#modal button[aria-label="Fechar"]');assert.deepEqual(await availabilityState(p),before);
 });
+
+const prepareButton=id=>'#availabilityResults button[data-prepare-rental="'+id+'"]';
+const rentalDraftValues=p=>p.driver.executeScript('return Object.fromEntries(["fleet","start","end","price","notes"].map(name=>[name,document.querySelector("#rf [name="+name+"]").value]))');
+scenario('preparar reserva copia unidade e horarios sem gravar e falha permite confirmar o mesmo rascunho',async p=>{
+ await open(p);await p.click('[data-page="agenda"]');const before=await availabilityState(p);
+ const start='2099-01-10T08:15',end='2099-01-11T18:45';
+ await availability(p,start,end);
+ assert.deepEqual(await p.driver.executeScript('return [...document.querySelectorAll("#availabilityResults button[data-prepare-rental]")].map(e=>e.dataset.prepareRental)'),['2','3','4']);
+ await p.click(prepareButton(2));await p.element('#rf');
+ assert.deepEqual(await rentalDraftValues(p),{fleet:'2',start,end,price:'',notes:''});
+ await p.waitText('#quote','Informe o valor combinado');await p.click('#rf button.primary');
+ assert.equal(await p.driver.executeScript('return document.querySelector("#rf [name=price]").validity.valueMissing'),true);
+ assert.deepEqual(await availabilityState(p),before,'abrir rascunho e exigir preço não grava reserva');
+ await p.click('#rf button[type="button"][onclick="closeModal()"]');assert.deepEqual(await availabilityState(p),before);
+ await p.click(prepareButton(2));await p.fill('#rf [name="price"]','110.25');await p.fill('#rf [name="notes"]','Período combinado QA');
+ const draft=await rentalDraftValues(p);
+ await p.driver.executeScript('window.__qaFailNext=true');await p.click('#rf button.primary');await p.waitText('#formError','Falha simulada de persistência');
+ assert.deepEqual(await availabilityState(p),before);assert.deepEqual(await rentalDraftValues(p),draft);
+ await p.click('#rf button.primary');await p.waitText('#toast','Reserva registrada.');
+ const after=await availabilityState(p);assert.equal(after.saves.length,1);assert.deepEqual(after.memory,after.saved);
+ assert.deepEqual(after.saved.clients,before.saved.clients);assert.deepEqual(after.saved.fleet,before.saved.fleet);
+ assert.equal(after.saved.rentals.length,before.saved.rentals.length+1);
+ for(const previous of before.saved.rentals)assert.deepEqual(after.saved.rentals.find(r=>r.id===previous.id),previous);
+ const created=after.saved.rentals.find(r=>!before.saved.rentals.some(old=>old.id===r.id));
+ assert.equal(created.fleet,2);assert.equal(created.client,1);assert.equal(created.vehicleId,10);
+ assert.equal(created.start,start);assert.equal(created.end,end);assert.equal(created.price,110.25);assert.equal(created.paid,0);
+ assert.equal(created.status,'Reservada');assert.equal(created.notes,'Período combinado QA');assert.deepEqual(created.payments,[]);
+ assert.deepEqual(created.trailerSnapshot,{id:2,name:'Fazendinha 02',plate:''});
+ assert.deepEqual(created.vehicleSnapshot,{id:10,plate:'DEF1G23',model:'Carro QA',brand:'',color:'',document:null});
+ assert.deepEqual(created.clientSnapshot,{name:'Cliente QA',phone:'51911112222'});
+});
+async function receiveRentalFixture(p,id,start,end){
+ const result=await p.driver.executeAsyncScript('const done=arguments[arguments.length-1],next=structuredClone(state);next.rentals.push({...structuredClone(next.rentals[0]),id:arguments[0],fleet:2,start:arguments[1],end:arguments[2],status:"Reservada",paid:0,payments:[],trailerSnapshot:{id:2,name:"Fazendinha 02",plate:""}});window.rvCloud.save(next).then(()=>{state=next;done("ok");},error=>done(String(error)));',id,start,end);
+ assert.equal(result,'ok');
+}
+scenario('preparacao e confirmacao recusam conflito recebido depois da consulta sem gravacao adicional',async p=>{
+ await open(p);await p.click('[data-page="agenda"]');
+ const start='2099-01-10T08:15',end='2099-01-10T12:45';await availability(p,start,end);
+ assert.equal(await (await p.element(prepareButton(2))).isEnabled(),true);
+ // Estado fictício atualizado pelo adaptador sem redesenhar o resultado antigo; não é Firebase real.
+ await receiveRentalFixture(p,999,start,end);const before=await availabilityState(p);
+ await p.click(prepareButton(2));await p.waitText('#availabilityResults [role="alert"]','já está reservado');
+ assert.equal(await p.driver.executeScript('return document.getElementById("modal").open'),false);
+ assert.deepEqual(await availabilityState(p),before);
+ const nextStart='2099-01-11T08:15',nextEnd='2099-01-11T12:45';await availability(p,nextStart,nextEnd);
+ await p.click(prepareButton(2));await p.fill('#rf [name="price"]','95.50');
+ await receiveRentalFixture(p,1000,nextStart,nextEnd);const changed=await availabilityState(p),draft=await rentalDraftValues(p);
+ await p.click('#rf button.primary');await p.waitText('#formError','já está reservado');
+ assert.deepEqual(await availabilityState(p),changed);assert.deepEqual(await rentalDraftValues(p),draft);
+ await p.click('#rf button[type="button"][onclick="closeModal()"]');
+ await availability(p,nextStart,nextEnd);assert.equal((await p.driver.findElements({css:prepareButton(2)})).length,0);
+ assert.deepEqual(await availabilityState(p),changed);
+});

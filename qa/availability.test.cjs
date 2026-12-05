@@ -74,3 +74,23 @@ test('grade do calendario distingue atraso real devolucao futura e borda adjacen
   assert.deepEqual(state,before,context+' deve ser consulta sem mutação');
  }
 });
+
+test('preparar reserva usa periodo exato sem preco inferido e revalida estado atual sem mutacao',()=>{
+ const source=readFileSync(join(__dirname,'../app.js'),'utf8');
+ const start=source.indexOf('function prepareAvailableRental('),end=source.indexOf('function drawSchedule(){',start);
+ assert.ok(start>=0&&end>start,'Ação real de preparar reserva localizada');
+ const state={fleet:[{id:1},{id:2}],rentals:[structuredClone(reservation)]},before=structuredClone(state),calls=[];
+ const nodes={availabilityForm:{elements:{start:{value:'2099-01-10T08:15'},end:{value:'2099-01-11T18:45'}}},availabilityResults:{innerHTML:''},quote:{textContent:''}};
+ const context={$:selector=>nodes[selector.slice(1)],state,Rules,esc:String,rentalForm:(...args)=>calls.push(JSON.parse(JSON.stringify(args)))};
+ vm.runInNewContext(source.slice(start,end)+';prepareAvailableRental("2");',context);
+ assert.deepEqual(calls,[[2,'2099-01-10','manha',null,{start:'2099-01-10T08:15',end:'2099-01-11T18:45',price:''}]]);
+ assert.equal(nodes.quote.textContent,'Informe o valor combinado');assert.deepEqual(state,before);
+ calls.length=0;
+ vm.runInNewContext('prepareAvailableRental("1");',context);
+ assert.equal(calls.length,0);assert.match(nodes.availabilityResults.innerHTML,/já está reservado/);assert.deepEqual(state,before);
+ nodes.availabilityResults.innerHTML='';
+ vm.runInNewContext('prepareAvailableRental("999");',context);assert.equal(calls.length,0);assert.equal(nodes.availabilityResults.innerHTML,'');
+ nodes.availabilityForm.elements.end.value='2099-01-10T08:15';
+ vm.runInNewContext('prepareAvailableRental("2");',context);assert.equal(calls.length,0);assert.match(nodes.availabilityResults.innerHTML,/posterior/);
+ assert.deepEqual(state,before);
+});

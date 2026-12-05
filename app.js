@@ -46,21 +46,33 @@ function renderRentalSummary(rentals){
   `<div><dt>Saldo das não canceladas</dt><dd data-summary-balance>${money(pending)}</dd></div>`;
 }
 function availabilityPanel(){
- return `<section class="card" aria-labelledby="availabilityTitle"><div class="cardhead"><h2 id="availabilityTitle">Disponibilidade por período</h2></div><form id="availabilityForm" novalidate style="padding:16px"><div class="grid2">${field('Retirada desejada','start',today()+'T07:00','datetime-local')}${field('Devolução desejada','end',today()+'T13:00','datetime-local')}</div><p class="hint">Consulte a frota para o intervalo combinado. A consulta não cria uma reserva; a disponibilidade será conferida novamente ao reservar.</p><button class="primary" type="submit">Consultar disponibilidade</button></form><div id="availabilityResults" aria-live="polite"><p class="empty">Informe o período e consulte a frota.</p></div></section>`;
+ return `<section class="card" aria-labelledby="availabilityTitle"><div class="cardhead"><h2 id="availabilityTitle">Disponibilidade por período</h2></div><form id="availabilityForm" novalidate style="padding:16px"><div class="grid2">${field('Retirada desejada','start',today()+'T07:00','datetime-local')}${field('Devolução desejada','end',today()+'T13:00','datetime-local')}</div><p class="hint">Consulte a frota para o intervalo combinado. A consulta não cria uma reserva. Preparar reserva copia unidade e horários para um rascunho; revise a modalidade e informe o valor combinado. A disponibilidade será conferida novamente.</p><button class="primary" type="submit">Consultar disponibilidade</button></form><div id="availabilityResults" aria-live="polite"><p class="empty">Informe o período e consulte a frota.</p></div></section>`;
 }
 function bindAvailability(){
  const form=$('#availabilityForm'),result=$('#availabilityResults');
+ result.onclick=event=>{const button=event.target.closest('button[data-prepare-rental]');if(button&&result.contains(button))prepareAvailableRental(button.dataset.prepareRental);};
  form.oninput=()=>{result.innerHTML='<p class="empty">Período alterado. Consulte novamente.</p>';};
  form.onsubmit=e=>{
   e.preventDefault();const period={start:form.elements.start.value,end:form.elements.end.value};
   const error=Rules.periodError(period.start,period.end);
   if(error){result.innerHTML=`<p class="error" role="alert">${esc(error)}</p>`;return;}
   const now=new Date();
-  result.innerHTML=`<div class="tablewrap"><table><thead><tr><th>Reboque</th><th>Disponibilidade</th><th>Detalhe</th></tr></thead><tbody>${state.fleet.map(f=>{
+  result.innerHTML=`<div class="tablewrap"><table><thead><tr><th>Reboque</th><th>Disponibilidade</th><th>Detalhe</th><th>Ação</th></tr></thead><tbody>${state.fleet.map(f=>{
    const reason=Rules.availabilityError({...period,fleet:f.id},state.rentals,now);
-   return `<tr><td>${esc(fleetLabel(f))}</td><td>${badge(reason?'Indisponível':'Disponível',reason?'amber':'')}</td><td>${esc(reason||'Sem conflito no período consultado.')}</td></tr>`;
+   return `<tr><td>${esc(fleetLabel(f))}</td><td>${badge(reason?'Indisponível':'Disponível',reason?'amber':'')}</td><td>${esc(reason||'Sem conflito no período consultado.')}</td><td>${reason?'':`<button type="button" data-prepare-rental="${esc(f.id)}">Preparar reserva</button>`}</td></tr>`;
   }).join('')}</tbody></table></div>`;
  };
+}
+function prepareAvailableRental(fleetId){
+ const form=$('#availabilityForm'),result=$('#availabilityResults');
+ const selected=state.fleet.find(f=>String(f.id)===String(fleetId));
+ if(!form||!result||!selected)return;
+ const period={start:form.elements.start.value,end:form.elements.end.value};
+ const error=Rules.availabilityError({...period,fleet:selected.id},state.rentals);
+ if(error){result.innerHTML=`<p class="error" role="alert">${esc(error)}</p>`;return;}
+ // Abre somente um rascunho. Preço não é inferido do intervalo consultado.
+ rentalForm(selected.id,period.start.slice(0,10),'manha',null,{...period,price:''});
+ const quote=$('#quote');if(quote)quote.textContent='Informe o valor combinado';
 }
 function drawSchedule(){const d=$('#agendaDate').value,now=new Date();$('#schedule').innerHTML=`<div class="daygrid"><div class="colhead">Reboque</div><div class="colhead">Manhã · 7h–13h</div><div class="colhead">Tarde · 13h30–19h30</div>${state.fleet.map(f=>`<div><b>${esc(fleetLabel(f))}</b></div>${[['07:00','13:00','manha'],['13:30','19:30','tarde']].map(([s,e,m])=>{const r=state.rentals.find(r=>r.fleet===f.id&&active(r)&&r.start<d+'T'+e&&r.end>d+'T'+s);const held=state.rentals.find(r=>r.fleet===f.id&&r.status==='Em locação'&&new Date(r.end)<now&&r.end<=d+'T'+s);return `<div><button class="slot ${r||held?'busy':''}" onclick="${r||held?`detail(${(r||held).id})`:`rentalForm(${f.id},'${d}','${m}')`}">${r?esc(client(r.client).name):held?'Confirmar devolução':'＋ Disponível'}<small>${r?hour(r.start)+'–'+hour(r.end):held?'Retorno ainda não registrado':'Reservar período'}</small></button></div>`}).join('')}`).join('')}</div>`;}
 function clients(){ $('#main').innerHTML=`<p class="intro">Dados e documentos organizados, sem procurar nas conversas.</p><div class="toolbar"><input id="search" placeholder="Buscar por nome ou telefone" aria-label="Buscar cliente"><button class="primary" onclick="clientForm()">＋ Novo cliente</button></div><div id="clientList"></div>`;$('#search').oninput=clientList;clientList();}
