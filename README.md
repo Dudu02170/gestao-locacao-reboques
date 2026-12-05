@@ -8,6 +8,9 @@ Sistema web para uma locadora de reboques controlar **agenda, clientes, frota e 
 
 - **Visão geral:** retiradas e devoluções do dia, locações em andamento, atrasos e saldo a receber, com navegação por semana.
 - **Agenda e locações:** reserva por reboque e por período (meio período ou integral), com bloqueio de conflito de horário e de reboque com devolução atrasada.
+- **Disponibilidade por período:** consulta da frota por retirada/devolução desejadas, com conflitos de horário e devoluções atrasadas. Unidades disponíveis oferecem **Preparar reserva**, que revalida e copia unidade/horários para um rascunho. Informe o valor combinado e revise a modalidade antes de confirmar; consultar, abrir ou cancelar não grava uma reserva.
+- **Locações registradas:** filtros combinados por situação e busca sem distinção de acentos/maiúsculas por cliente, reboque e placas; contagem, estado vazio e limpeza sem alterar reservas ou valores.
+- **Período das locações registradas:** filtros De/Até inclusivos, pelas datas de retirada/devolução, incluindo locações que atravessam o intervalo. Combine com situação e busca; limites independentes, erro de período invertido e limpeza sem alterar dados.
 - **Clientes:** cadastro com dois telefones, contato extra e endereço; vários veículos por cliente (placa no padrão antigo ou Mercosul); conferência da CNH com validade.
 - **Retirada e devolução:** checklists obrigatórios (documentos, placa, engate, iluminação, pneus), registro do horário real e de adicionais combinados.
 - **Recebimentos:** pagamentos parciais e estornos (Pix, dinheiro, cartão, transferência), com saldo calculado em centavos para evitar erro de arredondamento.
@@ -53,3 +56,9 @@ JavaScript · HTML · CSS · Firebase Authentication · Cloud Firestore · Fireb
 ## Autor
 
 **Eduardo Consul** · [LinkedIn](https://www.linkedin.com/in/eduardo-consul/) · [GitHub](https://github.com/Dudu02170)
+
+Na agenda, o resumo das locações exibidas acompanha busca, situação e período: quantidade por situação e saldo pendente das não canceladas, incluindo concluídas. O saldo usa o valor integral de cada locação, sem rateio pelos dias consultados; não é um relatório de caixa.
+
+Ao redesenhar a agenda após uma gravação, a consulta de locações mantém busca, situação e período, recalculando lista e resumo com os dados atuais. Limpar filtros continua removendo todos os critérios; sair da agenda e voltar reinicia a consulta. Os critérios não são gravados nem persistem entre recargas.
+
+O calendário diário só exige confirmar uma devolução pendente como atraso quando o horário previsto já passou. Uma devolução ainda futura não bloqueia automaticamente os horários posteriores; sobreposições de reservas continuam impedidas. A consulta por período e a validação ao reservar mantêm suas regras existentes.

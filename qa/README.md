@@ -5,8 +5,33 @@ cd qa
 npm install
 npm test
 ```
-Oito cenários: bloqueio sem configuração Firebase (cloud.js real), busca por placa, contatos duplicados, reserva com snapshots, sobreposição de reservas, pagamento, limite de saldo e falha de persistência.
+29 cenários Selenium: bloqueio sem configuração Firebase (cloud.js real), busca por placa, contatos duplicados, reserva com snapshots, limites e sobreposição de intervalos, pagamento, limite de saldo, falha de persistência, estorno antes do cancelamento, reconciliação da trilha financeira e disponibilidade por período (limites, erro/recuperação, atraso e estados inativos).
 Nas rotas normais, o servidor substitui apenas cloud.js por persistência em memória com cliente/veículo/reserva fictícios; app.js, domain.js, management.js e telas são reais. Não modifica arquivos da aplicação.
 O modo ?qaMode=locked usa o cloud.js original sem configuração Firebase. Nenhum dado real é usado.
 Limites: a sessão do cenário simulado não testa autenticação/autorização do Firebase nem concorrência real ou upload. Testes de integração desses serviços ficam para um ambiente Firebase Emulator.
 JUnit e evidências nas falhas em reports/. CI automática em PR.
+
+## Regressão de pagamentos
+`node --test qa/payments.test.cjs` a partir da raiz executa sete testes da regra real de `domain.js`, sem navegador ou Firebase. Cobre histórico ausente/nulo/vazio, saldo zero, recebimentos e estornos sucessivos, preservação da trilha detalhada e rejeições sem alterar dados.
+
+QA-REB-001: no primeiro movimento de um saldo legado com histórico vazio, a regra registra o saldo anterior uma vez, sem inventar data ou autor, e então acrescenta o recebimento/estorno solicitado. Não reescreve um histórico já detalhado.
+
+No CI, as regras e o Selenium são executados em etapas distintas. Relatórios em `reports/payments.xml` e `reports/results.xml`; a aprovação local de regras não substitui a validação de interface.
+
+## Regressão de disponibilidade
+`node --test qa/payments.test.cjs qa/availability.test.cjs` executa 13 testes de regras reais: sete financeiros existentes e seis da consulta/validação compartilhada. Abrange limites adjacentes, sobreposição de um minuto, intervalo envolvente, estados inativos, outro reboque, atraso real com relógio fixo, períodos inválidos, exclusão da própria reserva em edição, preço e imutabilidade. CI executa ambos em `reports/payments.xml` e 29 cenários Selenium em `reports/results.xml`.
+
+## Filtros de locações
+Três cenários novos verificam os quatro estados, abertura dos detalhes, busca normalizada por cliente/reboque/placas, combinação de filtros, resultado vazio e limpeza. Cada cenário compara estado em memória, persistido e chamadas de gravação. Dados extras somente em `?qaRentals=filters`; fixture padrão preservada. Filtros reiniciam ao sair da agenda; redesenhos da própria agenda mantêm a consulta.
+
+## Período das locações registradas
+Três regressões novas (26 Selenium no total): bordas/travessia/limites independentes/resultado vazio; combinação com situação/busca e limpeza; inversão sem resultado obsoleto e recuperação. Cada cenário compara memória, persistência e gravações. Fixture explícita ?qaRentals=periods, mantendo os modos anteriores e dependências. Controles ISO no DOM + input, sem validar calendário visual ou fuso diferente; 13 regras Node existentes permanecem. Consulta não altera dados nem valida Firebase real. Critérios/limites em KNOWN_ISSUES.md.
+
+## Resumo do resultado da consulta
+Três cenários adicionais (29 Selenium + 13 regras Node) verificam quantidades por estado e saldo não cancelado do conjunto filtrado, incluindo vazio/limpeza, datas inválidas sem totais obsoletos e pagamento fracionário com falha/retry. Os 26 anteriores, fixtures e adaptador existentes permanecem. Consulta sem escrita e preservação integral de estado são conferidas; pagamento é simulado em cloud.js, sem serviço financeiro/Firebase real. Critérios/limites em KNOWN_ISSUES.md; evidências no PR #3/Actions.
+
+## Consulta mantida no redesenho
+Total vigente: 31 Selenium e 13 regras Node. Dois cenários novos cobrem pagamento com rejeição/recuperação e saldo do conjunto filtrado preservado; redesenho com período inválido, limpeza e saída/retorno da agenda. Comparam filtros, lista, resumo, estado integral e gravações. Os 29 anteriores e fixtures/adaptador/suporte/dependências permanecem intactos. Cloud em memória não valida Firebase/pagamento/concorrência reais; critérios em KNOWN_ISSUES.md e evidências no Actions/PR #3.
+
+## Preparar reserva pelo resultado da disponibilidade
+Ação copia unidade/período exatos para o formulário existente após revalidar disponibilidade. Valor começa vazio para preenchimento explícito; modalidade mantém referência inicial existente e deve ser revisada. Não cria reserva/pagamento ao consultar ou abrir; cancelar não grava. Dois Selenium novos cobrem cancelamento/valor obrigatório, falha/retry e snapshots; conflito recebido antes da abertura e antes da confirmação. Um Node executa a ação real com DOM mínimo. Total previsto: 35 Selenium + 15 Node, mantendo os 33/14 anteriores sem alterar asserções, fixtures, cloud, suporte ou dependências. Dados/estado do conflito são preparados no adaptador, não Firebase/concorrência reais. Critérios/limites em KNOWN_ISSUES.md; resultado integral/logs no Actions/PR #3.
