@@ -62,3 +62,5 @@ Na agenda, o resumo das locações exibidas acompanha busca, situação e perío
 Ao redesenhar a agenda após uma gravação, a consulta de locações mantém busca, situação e período, recalculando lista e resumo com os dados atuais. Limpar filtros continua removendo todos os critérios; sair da agenda e voltar reinicia a consulta. Os critérios não são gravados nem persistem entre recargas.
 
 O calendário diário só exige confirmar uma devolução pendente como atraso quando o horário previsto já passou. Uma devolução ainda futura não bloqueia automaticamente os horários posteriores; sobreposições de reservas continuam impedidas. A consulta por período e a validação ao reservar mantêm suas regras existentes.
+
+O dia consultado no calendário permanece ao redesenhar a agenda, inclusive após registrar um pagamento. Sair e voltar reinicia em hoje; a seleção não é gravada. Apagar a data remove os horários e pede um dia válido, sem oferecer reserva para uma data vazia. A disponibilidade por período continua sendo uma consulta independente.

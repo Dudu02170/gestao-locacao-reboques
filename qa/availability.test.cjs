@@ -94,3 +94,18 @@ test('preparar reserva usa periodo exato sem preco inferido e revalida estado at
  vm.runInNewContext('prepareAvailableRental("2");',context);assert.equal(calls.length,0);assert.match(nodes.availabilityResults.innerHTML,/posterior/);
  assert.deepEqual(state,before);
 });
+
+test('calendario sem data nao anuncia disponibilidade nem cria acoes sem dia',()=>{
+ const source=readFileSync(join(__dirname,'../app.js'),'utf8');
+ const start=source.indexOf('function drawSchedule(){'),end=source.indexOf('function clients(){',start);
+ assert.ok(start>=0&&end>start);
+ const nodes={agendaDate:{value:''},schedule:{innerHTML:'grade antiga'}};
+ const state={fleet:[{id:1}],rentals:[]},before=structuredClone(state);
+ vm.runInNewContext(source.slice(start,end)+';drawSchedule();',{
+  $:selector=>nodes[selector.slice(1)],state,
+  active:()=>true,fleetLabel:()=> 'Reboque QA',client:()=>({name:'Cliente QA'}),esc:String,hour:String
+ });
+ assert.match(nodes.schedule.innerHTML,/role="alert"/);assert.match(nodes.schedule.innerHTML,/Escolha um dia válido/);
+ assert.doesNotMatch(nodes.schedule.innerHTML,/<button|rentalForm|Disponível|grade antiga/);
+ assert.deepEqual(state,before);
+});

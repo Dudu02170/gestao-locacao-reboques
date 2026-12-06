@@ -438,3 +438,45 @@ scenario('preparacao e confirmacao recusam conflito recebido depois da consulta 
  await availability(p,nextStart,nextEnd);assert.equal((await p.driver.findElements({css:prepareButton(2)})).length,0);
  assert.deepEqual(await availabilityState(p),changed);
 });
+
+scenario('dia consultado permanece apos redesenho e pagamento sem alterar filtros da lista',async p=>{
+ await openRentalPeriods(p);await calendarDay(p,'2099-01-12');
+ await p.fill('#rentalSearch','Cliente QA');await p.select('#rentalStatus','Reservada');await rentalPeriod(p,'2099-01-10','2099-01-12');
+ const filters=await rentalFilterValues(p),before=await availabilityState(p),slots=await calendarSlots(p);
+ await p.click('[data-page="agenda"]');
+ assert.equal(await (await p.element('#agendaDate')).getAttribute('value'),'2099-01-12');
+ assert.deepEqual(await calendarSlots(p),slots);assert.deepEqual(await rentalFilterValues(p),filters);
+ assert.deepEqual(await availabilityState(p),before);assert.deepEqual(await rentalIds(p),[100]);
+ await p.click('#registeredRentals button');await p.click('button[onclick="payment(100)"]');await p.fill('#pay [name="amount"]','30.15');
+ await p.driver.executeScript('window.__qaFailNext=true');await p.click('#pay button.primary');await p.waitText('#formError','Falha simulada de persistência');
+ assert.deepEqual(await availabilityState(p),before);
+ assert.equal(await (await p.element('#agendaDate')).getAttribute('value'),'2099-01-12');
+ await p.click('#pay button.primary');await p.waitText('#toast','Pagamento registrado.');
+ const after=await availabilityState(p);assert.equal(after.saves.length,1);
+ assert.equal(after.saved.rentals.find(r=>r.id===100).paid,50.15);assert.deepEqual(after.memory,after.saved);
+ assert.deepEqual(after.saved.clients,before.saved.clients);assert.deepEqual(after.saved.fleet,before.saved.fleet);
+ for(const rental of before.saved.rentals)if(rental.id!==100)assert.deepEqual(after.saved.rentals.find(r=>r.id===rental.id),rental);
+ assert.equal(await (await p.element('#agendaDate')).getAttribute('value'),'2099-01-12');
+ assert.deepEqual(await calendarSlots(p),slots);assert.deepEqual(await rentalFilterValues(p),filters);
+ assert.deepEqual(await rentalIds(p),[100]);assert.deepEqual(await rentalSummary(p),{hidden:false,counts:[1,0,0,0],balance:'R$39,85'});
+ await p.click('#modal button[aria-label="Fechar"]');await p.click('[data-page="frota"]');await p.click('[data-page="agenda"]');
+ assert.equal(await (await p.element('#agendaDate')).getAttribute('value'),await p.driver.executeScript('return today()'));
+ assert.deepEqual(await availabilityState(p),after);
+});
+scenario('calendario sem dia nao oferece reservas e corrigir data recupera consulta sem gravar',async p=>{
+ await openRentalPeriods(p);const before=await availabilityState(p),ids=await rentalIds(p);
+ await calendarDay(p,'');await p.waitText('#schedule [role="alert"]','Escolha um dia válido');
+ assert.deepEqual(await calendarSlots(p),[]);assert.deepEqual(await rentalIds(p),ids);
+ await p.click('[data-page="agenda"]');
+ assert.equal(await (await p.element('#agendaDate')).getAttribute('value'),'');
+ await p.waitText('#schedule [role="alert"]','Escolha um dia válido');assert.deepEqual(await calendarSlots(p),[]);
+ await availability(p,'2099-01-13T07:00','2099-01-13T13:00');assert.deepEqual(await availabilityStatuses(p),Array(4).fill('Disponível'));
+ assert.deepEqual(await calendarSlots(p),[]);assert.deepEqual(await availabilityState(p),before);
+ await calendarDay(p,'2099-01-13');assert.equal((await calendarSlots(p)).length,8);
+ assert.deepEqual((await calendarSlots(p)).map(s=>s.busy),Array(8).fill(false));
+ assert.equal((await p.driver.findElements({css:'#schedule [role="alert"]'})).length,0);
+ await clickCalendarSlot(p,2);await p.element('#rf');
+ assert.equal(await (await p.element('#rf [name="fleet"]')).getAttribute('value'),'2');
+ assert.equal(await (await p.element('#rf [name="start"]')).getAttribute('value'),'2099-01-13T07:00');
+ await p.click('#rf button[type="button"][onclick="closeModal()"]');assert.deepEqual(await availabilityState(p),before);
+});
