@@ -109,3 +109,46 @@ test('calendario sem data nao anuncia disponibilidade nem cria acoes sem dia',()
  assert.doesNotMatch(nodes.schedule.innerHTML,/<button|rentalForm|Disponível|grade antiga/);
  assert.deepEqual(state,before);
 });
+
+test('agenda conserva periodo e modo da consulta e recalcula disponibilidade no redesenho sem mutacao',()=>{
+ const source=readFileSync(join(__dirname,'../app.js'),'utf8');
+ const agendaStart=source.indexOf('function agenda(){'),agendaEnd=source.indexOf('function registeredRentalsPanel(){',agendaStart);
+ const bindStart=source.indexOf('function bindAvailability('),bindEnd=source.indexOf('function prepareAvailableRental(',bindStart);
+ assert.ok(agendaStart>=0&&agendaEnd>agendaStart&&bindStart>=0&&bindEnd>bindStart);
+ const initialPeriod={start:'2099-01-10T08:15',end:'2099-01-10T12:45'};
+ const state={fleet:[{id:1,name:'Reboque 1 QA'},{id:2,name:'Reboque 2 QA'}],rentals:[structuredClone(reservation)]};
+ const nodes={
+  agendaDate:{value:'2099-01-12'},availabilityForm:{elements:{start:{value:initialPeriod.start},end:{value:initialPeriod.end}},dataset:{consulted:'yes'}},
+  availabilityResults:{innerHTML:'resultado anterior'}
+ };
+ // Reconstrói apenas os controles que o render substitui, sem simular navegador/Firebase.
+ nodes.main={set innerHTML(value){
+  nodes.agendaDate={value:'2099-01-12'};
+  nodes.availabilityForm={elements:{start:{value:'2026-12-07T07:00'},end:{value:'2026-12-07T13:00'}},dataset:{}};
+  nodes.availabilityResults={innerHTML:'Informe o período e consulte a frota.'};
+ }};
+ const context={$:selector=>nodes[selector.slice(1)],state,Rules,esc:String,badge:String,fleetLabel:f=>f.name,
+  today:()=> '2026-12-07',availabilityPanel:()=>'',registeredRentalsPanel:()=>'',drawSchedule(){},bindRentalFilters(){}};
+ vm.runInNewContext(source.slice(agendaStart,agendaEnd)+source.slice(bindStart,bindEnd),context);
+ const before=structuredClone(state);
+ const values=()=>({start:nodes.availabilityForm.elements.start.value,end:nodes.availabilityForm.elements.end.value});
+ vm.runInNewContext('agenda();',context);
+ assert.deepEqual(values(),initialPeriod);assert.equal(nodes.availabilityForm.dataset.consulted,'yes');
+ assert.match(nodes.availabilityResults.innerHTML,/data-prepare-rental="2"/);assert.doesNotMatch(nodes.availabilityResults.innerHTML,/data-prepare-rental="1"/);
+ assert.deepEqual(state,before);
+ state.rentals.push({...structuredClone(reservation),id:101,fleet:2});const changed=structuredClone(state);
+ vm.runInNewContext('agenda();',context);
+ assert.deepEqual(values(),initialPeriod);assert.doesNotMatch(nodes.availabilityResults.innerHTML,/data-prepare-rental=/);
+ assert.equal((nodes.availabilityResults.innerHTML.match(/Indisponível/g)||[]).length,2);assert.deepEqual(state,changed);
+ nodes.availabilityForm.elements.start.value='2099-01-11T14:00';nodes.availabilityForm.elements.end.value='2099-01-11T13:00';nodes.availabilityForm.oninput();
+ vm.runInNewContext('agenda();',context);
+ assert.deepEqual(values(),{start:'2099-01-11T14:00',end:'2099-01-11T13:00'});
+ assert.equal(nodes.availabilityForm.dataset.changed,'yes');assert.match(nodes.availabilityResults.innerHTML,/Período alterado/);assert.doesNotMatch(nodes.availabilityResults.innerHTML,/<button|data-prepare-rental/);
+ nodes.availabilityForm.onsubmit({preventDefault(){}});
+ vm.runInNewContext('agenda();',context);
+ assert.match(nodes.availabilityResults.innerHTML,/role="alert"/);assert.match(nodes.availabilityResults.innerHTML,/posterior/);assert.doesNotMatch(nodes.availabilityResults.innerHTML,/data-prepare-rental/);
+ delete nodes.availabilityForm;
+ vm.runInNewContext('agenda();',context);
+ assert.deepEqual(values(),{start:'2026-12-07T07:00',end:'2026-12-07T13:00'});
+ assert.equal(nodes.availabilityForm.dataset.consulted,undefined);assert.match(nodes.availabilityResults.innerHTML,/Informe o período/);assert.deepEqual(state,changed);
+});

@@ -5,7 +5,7 @@ cd qa
 npm install
 npm test
 ```
-29 cenários Selenium: bloqueio sem configuração Firebase (cloud.js real), busca por placa, contatos duplicados, reserva com snapshots, limites e sobreposição de intervalos, pagamento, limite de saldo, falha de persistência, estorno antes do cancelamento, reconciliação da trilha financeira e disponibilidade por período (limites, erro/recuperação, atraso e estados inativos).
+39 cenários Selenium e 17 testes Node previstos: bloqueio sem configuração Firebase (cloud.js real), busca por placa, contatos duplicados, reserva com snapshots, limites e sobreposição de intervalos, pagamento, limite de saldo, falha de persistência, estorno antes do cancelamento, reconciliação da trilha financeira e disponibilidade por período (limites, erro/recuperação, atraso e estados inativos).
 Nas rotas normais, o servidor substitui apenas cloud.js por persistência em memória com cliente/veículo/reserva fictícios; app.js, domain.js, management.js e telas são reais. Não modifica arquivos da aplicação.
 O modo ?qaMode=locked usa o cloud.js original sem configuração Firebase. Nenhum dado real é usado.
 Limites: a sessão do cenário simulado não testa autenticação/autorização do Firebase nem concorrência real ou upload. Testes de integração desses serviços ficam para um ambiente Firebase Emulator.
@@ -38,3 +38,6 @@ Ação copia unidade/período exatos para o formulário existente após revalida
 
 ## Dia do calendário preservado e consulta vazia (QA-REB-003)
 37 Selenium e 16 Node previstos: dois cenários de UI e um de render real isolado acrescentados, mantendo 35 Selenium/15 Node anteriores. Conferem dia mantido após redesenho/pagamento, filtros/saldo/dados preservados, reinício ao sair, data apagada sem ações e recuperação, sem afetar consulta por período. Fixtures, cloud em memória, suporte/dependências e asserções intactos. Não valida Firebase/pagamento/concorrência reais ou calendário visual. Critérios/limites em KNOWN_ISSUES.md; resultado e logs no Actions/PR #3.
+
+## Consulta de disponibilidade mantida no redesenho (QA-REB-004)
+39 Selenium + 17 Node previstos: dois cenários de UI e um de agenda/bind/render reais com DOM mínimo, mantendo os 37 Selenium/16 Node anteriores. Cobrem período consultado após pagamento rejeitado/confirmado e nova reserva (resultado recalculado, sem ação disponível antiga), filtros/calendário independentes, período editado/inválido, recuperação e reinício ao sair. Conferem estado/snapshots/gravações; cloud, suporte, fixtures e dependências intactos. Teste Node novo falha no app anterior pelo reset dos horários; 17/17 Node passam localmente com a correção. Selenium/logs integrais no Actions/PR #3 antes de declarar aprovado. Não valida Firebase/pagamento/concorrência real ou calendário visual.

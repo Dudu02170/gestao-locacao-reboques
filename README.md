@@ -64,3 +64,5 @@ Ao redesenhar a agenda após uma gravação, a consulta de locações mantém bu
 O calendário diário só exige confirmar uma devolução pendente como atraso quando o horário previsto já passou. Uma devolução ainda futura não bloqueia automaticamente os horários posteriores; sobreposições de reservas continuam impedidas. A consulta por período e a validação ao reservar mantêm suas regras existentes.
 
 O dia consultado no calendário permanece ao redesenhar a agenda, inclusive após registrar um pagamento. Sair e voltar reinicia em hoje; a seleção não é gravada. Apagar a data remove os horários e pede um dia válido, sem oferecer reserva para uma data vazia. A disponibilidade por período continua sendo uma consulta independente.
+
+A disponibilidade por período também mantém os horários ao redesenhar a agenda. Uma consulta já submetida é recalculada com os dados atuais, inclusive após pagamento ou nova reserva. Período editado sem consulta continua pedindo nova consulta; intervalo inválido conserva o erro. Sair da agenda e voltar reinicia os horários de referência. Nada disso grava a preferência ou reserva uma unidade.
