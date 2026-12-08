@@ -152,3 +152,29 @@ test('agenda conserva periodo e modo da consulta e recalcula disponibilidade no 
  assert.deepEqual(values(),{start:'2026-12-07T07:00',end:'2026-12-07T13:00'});
  assert.equal(nodes.availabilityForm.dataset.consulted,undefined);assert.match(nodes.availabilityResults.innerHTML,/Informe o período/);assert.deepEqual(state,changed);
 });
+
+test('lista filtra unidade pelo identificador exato combina criterios e resumo sem mutar estado',()=>{
+ const source=readFileSync(join(__dirname,'../app.js'),'utf8');
+ const start=source.indexOf('function renderRegisteredRentals(){'),end=source.indexOf('function renderRentalSummary(',start);
+ assert.ok(start>=0&&end>start);
+ const state={rentals:[
+  {...structuredClone(reservation),id:100,fleet:1,client:1},
+  {...structuredClone(reservation),id:101,fleet:2,client:1},
+  {...structuredClone(reservation),id:102,fleet:12,client:1},
+  {...structuredClone(reservation),id:103,fleet:'2',client:1,status:'Concluída'}
+ ]},before=structuredClone(state);
+ const nodes={rentalSearch:{value:''},rentalFleet:{value:'2'},rentalStatus:{value:''},rentalFrom:{value:''},rentalUntil:{value:''},
+  rentalPeriodError:{hidden:true,textContent:''},rentalSummary:{hidden:false,replaceChildren(){}},rentalCount:{textContent:''},registeredRentals:{innerHTML:''}};
+ let summarized=[];
+ const context={$:selector=>nodes[selector.slice(1)],state,Rules,esc:String,fmt:String,money:String,badge:String,
+  client:()=>({name:'Cliente QA'}),rentalFleetLabel:r=>'Reboque '+r.fleet,renderRentalSummary:rentals=>{summarized=rentals.map(r=>r.id);}};
+ vm.runInNewContext(source.slice(start,end),context);
+ const render=()=>vm.runInNewContext('renderRegisteredRentals();',context);
+ render();assert.deepEqual(summarized,[103,101]);assert.equal(nodes.rentalCount.textContent,'2 de 4 locações');
+ assert.doesNotMatch(nodes.registeredRentals.innerHTML,/data-rental-id="100"|data-rental-id="102"/);
+ nodes.rentalStatus.value='Reservada';nodes.rentalSearch.value='cliente';nodes.rentalFrom.value='2099-01-10';nodes.rentalUntil.value='2099-01-10';
+ render();assert.deepEqual(summarized,[101]);assert.equal(nodes.rentalCount.textContent,'1 de 4 locações');
+ nodes.rentalSearch.value='inexistente';render();assert.deepEqual(summarized,[]);assert.match(nodes.registeredRentals.innerHTML,/Nenhuma locação/);
+ nodes.rentalSearch.value='';nodes.rentalFleet.value='';render();assert.deepEqual(summarized,[102,101,100]);
+ assert.deepEqual(state,before);
+});
