@@ -68,3 +68,5 @@ O dia consultado no calendário permanece ao redesenhar a agenda, inclusive apó
 A disponibilidade por período também mantém os horários ao redesenhar a agenda. Uma consulta já submetida é recalculada com os dados atuais, inclusive após pagamento ou nova reserva. Período editado sem consulta continua pedindo nova consulta; intervalo inválido conserva o erro. Sair da agenda e voltar reinicia os horários de referência. Nada disso grava a preferência ou reserva uma unidade.
 
 A lista de **Locações registradas** permite filtrar por unidade exata da frota atual, combinando reboque, busca, situação e período. Contagens e saldo resumem somente os resultados encontrados. A seleção permanece nos redesenhos da agenda; Limpar filtros retorna a Todos os reboques. Consultar não reserva unidade nem altera registros.
+
+Os calendários diário e semanal reconhecem a mesma unidade pelo ID numérico ou por sua representação textual exata, como a lista de locações. O total exibido no painel acompanha a frota carregada. Consultar não converte nem regrava IDs, não cria unidades e não substitui a revalidação de disponibilidade ao confirmar uma reserva.

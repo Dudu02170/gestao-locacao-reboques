@@ -573,3 +573,46 @@ scenario('filtro por reboque permanece apos erro de periodo redesenho e pagament
  assert.equal(await (await p.element('#rentalFleet')).getAttribute('value'),'');
  assert.deepEqual(await rentalIds(p),[103,102,101,100]);assert.deepEqual(await availabilityState(p),saved);
 });
+
+async function dashboardFleetFixture(p,extra=false){
+ await open(p);
+ const result=await p.driver.executeAsyncScript(`const done=arguments[arguments.length-1],extra=arguments[0],next=structuredClone(state);
+  const key=dateKey(weekDates()[0]);
+  if(extra)next.fleet.push({id:12,name:'Unidade Extra QA',type:'QA',plate:'EXT1A23',half:70,full:120});
+  const fleet=extra?'12':'2';
+  next.rentals.push({...structuredClone(next.rentals[0]),id:200,fleet,status:'Reservada',start:key+'T07:00',end:key+'T13:00',paid:0,payments:[],
+   trailerSnapshot:structuredClone(next.fleet.find(f=>String(f.id)===fleet))});
+  window.rvCloud.save(next).then(()=>{state=next;render();done({key,fleet});},error=>done({error:String(error)}));`,extra);
+ assert.equal(result.error,undefined);return result;
+}
+scenario('ID textual da unidade aparece no painel semanal e bloqueia mesmo horario na agenda diaria',async p=>{
+ const {key}=await dashboardFleetFixture(p),before=await availabilityState(p);
+ assert.equal(await p.text('.statdenom'),'/ 4');
+ assert.equal((await p.driver.findElements({css:'.booking[onclick="detail(200)"]'})).length,1);
+ await p.click('.booking[onclick="detail(200)"]');await p.waitText('#modal','Fazendinha 02');
+ await p.click('#modal button[aria-label="Fechar"]');
+ await p.click('[data-page="agenda"]');await calendarDay(p,key);
+ assert.deepEqual((await calendarSlots(p)).map(s=>s.busy),[false,false,true,false,false,false,false,false]);
+ await availability(p,key+'T07:00',key+'T13:00');
+ assert.deepEqual(await availabilityStatuses(p),['Disponível','Indisponível','Disponível','Disponível']);
+ await p.click('[data-page="painel"]');
+ assert.equal((await p.driver.findElements({css:'.booking[onclick="detail(200)"]'})).length,1);
+ assert.equal(await p.text('.statdenom'),'/ 4');assert.deepEqual(await availabilityState(p),before);
+});
+scenario('painel mostra tamanho atual da frota identifica unidade 12 sem confundir 1 ou 2 e aceita frota vazia',async p=>{
+ const {key}=await dashboardFleetFixture(p,true),before=await availabilityState(p);
+ assert.equal(await p.text('.statdenom'),'/ 5');
+ assert.equal((await p.driver.findElements({css:'.unitlabel'})).length,5);
+ assert.equal((await p.driver.findElements({css:'.booking[onclick="detail(200)"]'})).length,1);
+ await p.click('[data-page="agenda"]');await calendarDay(p,key);
+ assert.deepEqual((await calendarSlots(p)).map(s=>s.busy),[false,false,false,false,false,false,false,false,true,false]);
+ await availability(p,key+'T07:00',key+'T13:00');
+ assert.deepEqual(await availabilityStatuses(p),['Disponível','Disponível','Disponível','Disponível','Indisponível']);
+ await p.click('[data-page="painel"]');assert.equal(await p.text('.statdenom'),'/ 5');assert.deepEqual(await availabilityState(p),before);
+ const result=await p.driver.executeAsyncScript(`const done=arguments[arguments.length-1],next=structuredClone(state);next.fleet=[];next.rentals=[];
+  window.rvCloud.save(next).then(()=>{state=next;render();done('ok');},error=>done(String(error)));`);assert.equal(result,'ok');
+ const empty=await availabilityState(p);assert.equal(empty.saves.length,before.saves.length+1);
+ assert.equal(await p.text('.statdenom'),'/ 0');assert.equal((await p.driver.findElements({css:'.unitlabel,.booking'})).length,0);
+ await p.click('[data-page="frota"]');await p.click('[data-page="painel"]');
+ assert.equal(await p.text('.statdenom'),'/ 0');assert.deepEqual(await availabilityState(p),empty);
+});

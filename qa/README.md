@@ -44,3 +44,6 @@ Ação copia unidade/período exatos para o formulário existente após revalida
 
 ## Filtro exato por unidade
 41 Selenium previstos (dois novos, 39 anteriores intactos) e 18 Node (um novo): unidade exata por ID, interseção com busca/situação/período, resumo/vazio/limpeza/foco, persistência da seleção no redesenho/pagamento e dados completos preservados. Opções vêm da frota atual; consulta não grava. 18/18 Node locais e sintaxe aprovados; conferir execução integral/logs no Actions/PR #3. Cloud/fixtures/suporte/dependências inalterados. Não é teste de Firebase ou pagamentos reais. Critérios/limites em KNOWN_ISSUES.md.
+
+## Identificação consistente da unidade e tamanho da frota (QA-REB-005)
+Dois Selenium novos, 43 previstos mantendo os 41 anteriores, cobrem IDs textuais nas agendas semanal/diária, detalhe e disponibilidade por período, total real e frota vazia sem gravações de consulta. A preparação explícita usa o save do cloud em memória existente, sem alterar o sandbox. Um Node novo executa dashboard/weekCell reais com DOM mínimo para IDs 2/12 numéricos/textuais e frota vazia, preservando estado. Regras de domínio, dependências e asserções anteriores intactas. Critérios/limites em KNOWN_ISSUES.md; logs e resultado integral no Actions/PR #3.

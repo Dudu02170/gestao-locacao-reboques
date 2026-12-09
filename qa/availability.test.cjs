@@ -178,3 +178,26 @@ test('lista filtra unidade pelo identificador exato combina criterios e resumo s
  nodes.rentalSearch.value='';nodes.rentalFleet.value='';render();assert.deepEqual(summarized,[102,101,100]);
  assert.deepEqual(state,before);
 });
+
+test('painel semanal usa total real da frota e liga reservas a IDs numericos textuais exatos sem mutacao',()=>{
+ const source=readFileSync(join(__dirname,'../weekly.js'),'utf8');
+ const nodes={title:{textContent:''},main:{innerHTML:''}};
+ const state={fleet:[{id:1,name:'Unidade 1 QA',half:50},{id:2,name:'Unidade 2 QA',half:60},{id:12,name:'Unidade 12 QA',half:70}],clients:[],rentals:[]};
+ let key='';
+ const context={$:selector=>nodes[selector.slice(1)],state,render(){},today:()=>key,esc:String,money:String,
+  active:r=>Rules.active(r),client:()=>({name:'Cliente QA'}),rentalFleetLabel:r=>'Unidade '+r.fleet,
+  clientReady:()=>true,fmt:String,hour:value=>value.slice(11,16),badge:String};
+ key=vm.runInNewContext(source+';dateKey(weekDates()[0]);',context);
+ for(const fleet of ['2',2,'12',12]){
+  state.rentals=[{...structuredClone(reservation),id:200,fleet,client:1,start:key+'T07:00',end:key+'T13:00'}];
+  const before=structuredClone(state);vm.runInNewContext('dashboard();',context);
+  assert.match(nodes.main.innerHTML,/<span class="statdenom"> \/ 3<\/span>/);
+  const cells=vm.runInNewContext('state.fleet.map(f=>weekCell(f,weekDates()[0]));',context);
+  for(let i=0;i<state.fleet.length;i++)assert.equal(cells[i].includes('onclick="detail(200)"'),String(state.fleet[i].id)===String(fleet));
+  assert.equal((nodes.main.innerHTML.match(/onclick="detail\(200\)"/g)||[]).length,1);
+  assert.deepEqual(state,before);
+ }
+ state.fleet=[];state.rentals=[];const empty=structuredClone(state);vm.runInNewContext('dashboard();',context);
+ assert.match(nodes.main.innerHTML,/<span class="statdenom"> \/ 0<\/span>/);assert.doesNotMatch(nodes.main.innerHTML,/NaN|Infinity/);
+ assert.deepEqual(state,empty);
+});
