@@ -50,3 +50,6 @@ Dois Selenium novos, 43 previstos mantendo os 41 anteriores, cobrem IDs textuais
 
 ## Filtro por saldo
 Dois Selenium novos (45 previstos, 43 anteriores intactos) verificam centavo pendente/sem saldo, exclusão de canceladas, interseções/resumo/limpeza e pagamento rejeitado/confirmado com consulta mantida e recalculada. Um Node novo (20 previstos) executa a renderização real sem mutar estado. Suporte, cloud em memória, fixtures, dependências e domínio intactos. Não é integração financeira/Firebase real; critérios e limites em KNOWN_ISSUES.md. Conferir logs/resultados no Actions/PR #3.
+
+## Redesenho único por navegação (QA-REB-006)
+A primeira execução passou 20 Node e 43/45 Selenium; dois cenários anteriores sofreram elemento obsoleto. go e hashchange redesenhavam a mesma página em sequência. O handler agora ignora a rota já exibida, mantendo navegação externa/retorno e reabertura explícita. Um Node novo comprova duas renderizações antes e uma depois. 21 Node locais aprovados; 45 Selenium intactos aguardam regressão integral no Actions/PR #3. Asserções/suporte anteriores preservados.

@@ -227,3 +227,20 @@ test('filtro de saldo usa centavos exclui canceladas e combina unidade situacao 
  nodes.rentalSearch.value='inexistente';render();assert.deepEqual(summarized,[]);
  assert.deepEqual(state,before);
 });
+
+test('navegacao renderiza uma vez e hash externo ou retorno continuam atualizando pagina',()=>{
+ const source=readFileSync(join(__dirname,'../app.js'),'utf8');
+ const go=source.match(/function go\(p\)\{[^}]+\}/)[0];
+ const start=source.indexOf('window.onhashchange=()=>'),end=source.indexOf("};if(['painel'",start)+1;
+ assert.ok(start>=0&&end>start);
+ const renders=[],location={};let hash='';
+ Object.defineProperty(location,'hash',{get:()=>hash,set:value=>{hash=String(value).startsWith('#')?String(value):'#'+value;}});
+ const context={page:'painel',location,window:{},render(){renders.push(context.page);}};
+ vm.runInNewContext(go+';'+source.slice(start,end),context);
+ vm.runInNewContext('go("agenda");window.onhashchange();',context);assert.deepEqual(renders,['agenda']);
+ vm.runInNewContext('go("agenda");',context);assert.deepEqual(renders,['agenda','agenda'],'reabrir pagina explicitamente continua redesenhando uma vez');
+ context.location.hash='#frota';context.window.onhashchange();assert.equal(context.page,'frota');
+ context.location.hash='#agenda';context.window.onhashchange();assert.equal(context.page,'agenda');
+ context.location.hash='#invalida';context.window.onhashchange();assert.equal(context.page,'agenda');
+ assert.deepEqual(renders,['agenda','agenda','frota','agenda']);
+});
