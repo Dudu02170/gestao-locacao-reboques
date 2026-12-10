@@ -70,3 +70,5 @@ A disponibilidade por período também mantém os horários ao redesenhar a agen
 A lista de **Locações registradas** permite filtrar por unidade exata da frota atual, combinando reboque, busca, situação e período. Contagens e saldo resumem somente os resultados encontrados. A seleção permanece nos redesenhos da agenda; Limpar filtros retorna a Todos os reboques. Consultar não reserva unidade nem altera registros.
 
 Os calendários diário e semanal reconhecem a mesma unidade pelo ID numérico ou por sua representação textual exata, como a lista de locações. O total exibido no painel acompanha a frota carregada. Consultar não converte nem regrava IDs, não cria unidades e não substitui a revalidação de disponibilidade ao confirmar uma reserva.
+
+Na lista de locações, o filtro **Saldo** permite consultar **Com saldo** ou **Sem saldo**, sempre excluindo canceladas dessas duas opções. Usa centavos e combina com unidade, situação, busca e período. Ao registrar um pagamento, mantém os filtros e recalcula lista/resumo; liquidar o valor retira a locação da consulta Com saldo. Consultar não grava dados nem realiza cobrança.

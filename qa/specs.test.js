@@ -616,3 +616,51 @@ scenario('painel mostra tamanho atual da frota identifica unidade 12 sem confund
  await p.click('[data-page="frota"]');await p.click('[data-page="painel"]');
  assert.equal(await p.text('.statdenom'),'/ 0');assert.deepEqual(await availabilityState(p),empty);
 });
+
+async function rentalBalanceFixture(p){
+ await openRentalPeriods(p);
+ const result=await p.driver.executeAsyncScript(`const done=arguments[arguments.length-1],next=structuredClone(state);
+  next.rentals.find(r=>r.id===101).paid=90;next.rentals.find(r=>r.id===102).paid=89.99;
+  window.rvCloud.save(next).then(()=>{state=next;render();done('ok');},error=>done(String(error)));`);
+ assert.equal(result,'ok');
+}
+scenario('filtro de saldo distingue centavo pendente de sem saldo e combina consulta sem gravar',async p=>{
+ await rentalBalanceFixture(p);const before=await availabilityState(p);
+ await p.select('#rentalBalance','pendente');assert.deepEqual(await rentalIds(p),[102,100]);
+ assert.deepEqual(await rentalSummary(p),{hidden:false,counts:[1,0,1,0],balance:'R$70,01'});
+ await p.select('#rentalBalance','quitado');assert.deepEqual(await rentalIds(p),[101]);
+ assert.deepEqual(await rentalSummary(p),{hidden:false,counts:[0,1,0,0],balance:'R$0,00'});
+ await p.select('#rentalStatus','Cancelada');assert.deepEqual(await rentalIds(p),[]);
+ assert.deepEqual(await rentalSummary(p),{hidden:false,counts:[0,0,0,0],balance:'R$0,00'});
+ await p.select('#rentalStatus','Concluída');await p.select('#rentalBalance','pendente');await p.select('#rentalFleet','3');
+ await rentalPeriod(p,'2099-01-14','2099-01-14');await p.fill('#rentalSearch','PER3A45');
+ assert.deepEqual(await rentalIds(p),[102]);assert.deepEqual(await rentalSummary(p),{hidden:false,counts:[0,0,1,0],balance:'R$0,01'});
+ await p.click('#clearRentalFilters');assert.deepEqual(await rentalIds(p),[103,102,101,100]);
+ assert.equal(await (await p.element('#rentalBalance')).getAttribute('value'),'');
+ assert.equal(await p.driver.executeScript('return document.activeElement.id'),'rentalSearch');
+ assert.deepEqual(await availabilityState(p),before);
+});
+scenario('consulta com saldo permanece apos pagamento rejeitado e confirmado recalculando lista e resumo',async p=>{
+ await rentalBalanceFixture(p);await p.select('#rentalBalance','pendente');await p.select('#rentalFleet','1');
+ await rentalPeriod(p,'2099-01-10','2099-01-12');await p.select('#rentalStatus','Reservada');
+ await p.fill('#rentalSearch','Cliente QA');await calendarDay(p,'2099-01-14');
+ await availability(p,'2099-01-15T07:00','2099-01-15T13:00');
+ const before=await availabilityState(p),filters=await rentalFilterValues(p),period=await availabilityValues(p);
+ assert.deepEqual(await rentalIds(p),[100]);assert.deepEqual(await rentalSummary(p),{hidden:false,counts:[1,0,0,0],balance:'R$70,00'});
+ await p.click('#registeredRentals button');await p.click('button[onclick="payment(100)"]');await p.fill('#pay [name="amount"]','70');
+ await p.driver.executeScript('window.__qaFailNext=true');await p.click('#pay button.primary');await p.waitText('#formError','Falha simulada de persistência');
+ assert.deepEqual(await availabilityState(p),before);assert.deepEqual(await rentalFilterValues(p),filters);
+ assert.equal(await (await p.element('#rentalBalance')).getAttribute('value'),'pendente');
+ await p.click('#pay button.primary');await p.waitText('#toast','Pagamento registrado.');
+ assert.equal(await (await p.element('#rentalBalance')).getAttribute('value'),'pendente');
+ assert.equal(await (await p.element('#rentalFleet')).getAttribute('value'),'1');assert.deepEqual(await rentalFilterValues(p),filters);
+ assert.deepEqual(await rentalIds(p),[]);assert.deepEqual(await rentalSummary(p),{hidden:false,counts:[0,0,0,0],balance:'R$0,00'});
+ assert.deepEqual(await availabilityValues(p),period);assert.equal(await (await p.element('#agendaDate')).getAttribute('value'),'2099-01-14');
+ const saved=await availabilityState(p);assert.equal(saved.saves.length,before.saves.length+1);assert.deepEqual(saved.memory,saved.saved);
+ assert.equal(saved.saved.rentals.find(r=>r.id===100).paid,90);
+ for(const rental of before.saved.rentals)if(rental.id!==100)assert.deepEqual(saved.saved.rentals.find(r=>r.id===rental.id),rental);
+ assert.deepEqual(saved.saved.clients,before.saved.clients);assert.deepEqual(saved.saved.fleet,before.saved.fleet);
+ await p.click('#modal button[aria-label="Fechar"]');await p.select('#rentalBalance','quitado');assert.deepEqual(await rentalIds(p),[100]);
+ await p.click('[data-page="frota"]');await p.click('[data-page="agenda"]');
+ assert.equal(await (await p.element('#rentalBalance')).getAttribute('value'),'');assert.deepEqual(await availabilityState(p),saved);
+});

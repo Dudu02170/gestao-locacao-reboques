@@ -47,3 +47,6 @@ Ação copia unidade/período exatos para o formulário existente após revalida
 
 ## Identificação consistente da unidade e tamanho da frota (QA-REB-005)
 Dois Selenium novos, 43 previstos mantendo os 41 anteriores, cobrem IDs textuais nas agendas semanal/diária, detalhe e disponibilidade por período, total real e frota vazia sem gravações de consulta. A preparação explícita usa o save do cloud em memória existente, sem alterar o sandbox. Um Node novo executa dashboard/weekCell reais com DOM mínimo para IDs 2/12 numéricos/textuais e frota vazia, preservando estado. Regras de domínio, dependências e asserções anteriores intactas. Critérios/limites em KNOWN_ISSUES.md; logs e resultado integral no Actions/PR #3.
+
+## Filtro por saldo
+Dois Selenium novos (45 previstos, 43 anteriores intactos) verificam centavo pendente/sem saldo, exclusão de canceladas, interseções/resumo/limpeza e pagamento rejeitado/confirmado com consulta mantida e recalculada. Um Node novo (20 previstos) executa a renderização real sem mutar estado. Suporte, cloud em memória, fixtures, dependências e domínio intactos. Não é integração financeira/Firebase real; critérios e limites em KNOWN_ISSUES.md. Conferir logs/resultados no Actions/PR #3.

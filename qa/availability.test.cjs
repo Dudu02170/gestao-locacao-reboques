@@ -201,3 +201,29 @@ test('painel semanal usa total real da frota e liga reservas a IDs numericos tex
  assert.match(nodes.main.innerHTML,/<span class="statdenom"> \/ 0<\/span>/);assert.doesNotMatch(nodes.main.innerHTML,/NaN|Infinity/);
  assert.deepEqual(state,empty);
 });
+
+test('filtro de saldo usa centavos exclui canceladas e combina unidade situacao periodo sem mutar estado',()=>{
+ const source=readFileSync(join(__dirname,'../app.js'),'utf8');
+ const start=source.indexOf('function renderRegisteredRentals(){'),end=source.indexOf('function renderRentalSummary(',start);
+ const state={rentals:[
+  {...structuredClone(reservation),id:100,fleet:1,client:1,paid:20},
+  {...structuredClone(reservation),id:101,fleet:2,client:1,status:'Em locação',paid:90},
+  {...structuredClone(reservation),id:102,fleet:3,client:1,status:'Concluída',paid:89.99},
+  {...structuredClone(reservation),id:103,fleet:4,client:1,status:'Cancelada',paid:0}
+ ]},before=structuredClone(state);
+ const nodes={rentalSearch:{value:''},rentalFleet:{value:''},rentalStatus:{value:''},rentalBalance:{value:'pendente'},
+  rentalFrom:{value:''},rentalUntil:{value:''},rentalPeriodError:{hidden:true,textContent:''},
+  rentalSummary:{hidden:false,replaceChildren(){}},rentalCount:{textContent:''},registeredRentals:{innerHTML:''}};
+ let summarized=[];
+ const context={$:selector=>nodes[selector.slice(1)],state,Rules,esc:String,fmt:String,money:String,badge:String,
+  client:()=>({name:'Cliente QA'}),rentalFleetLabel:r=>'Reboque '+r.fleet,renderRentalSummary:rentals=>{summarized=rentals.map(r=>r.id);}};
+ vm.runInNewContext(source.slice(start,end),context);const render=()=>vm.runInNewContext('renderRegisteredRentals();',context);
+ render();assert.deepEqual(summarized,[102,100]);assert.equal(nodes.rentalCount.textContent,'2 de 4 locações');
+ nodes.rentalBalance.value='quitado';render();assert.deepEqual(summarized,[101]);
+ nodes.rentalStatus.value='Cancelada';render();assert.deepEqual(summarized,[]);
+ nodes.rentalStatus.value='Concluída';nodes.rentalBalance.value='pendente';nodes.rentalFleet.value='3';
+ nodes.rentalSearch.value='cliente';nodes.rentalFrom.value='2099-01-10';nodes.rentalUntil.value='2099-01-10';
+ render();assert.deepEqual(summarized,[102]);
+ nodes.rentalSearch.value='inexistente';render();assert.deepEqual(summarized,[]);
+ assert.deepEqual(state,before);
+});
