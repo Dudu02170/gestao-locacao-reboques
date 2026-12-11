@@ -75,8 +75,11 @@ function renderAvailability(){
  const error=Rules.periodError(period.start,period.end);
  if(error){result.innerHTML=`<p class="error" role="alert">${esc(error)}</p>`;return;}
  const now=new Date();
- result.innerHTML=`<div class="tablewrap"><table><thead><tr><th>Reboque</th><th>Disponibilidade</th><th>Detalhe</th><th>Ação</th></tr></thead><tbody>${state.fleet.map(f=>{
-  const reason=Rules.availabilityError({...period,fleet:f.id},state.rentals,now);
+ const availability=state.fleet.map(f=>({f,reason:Rules.availabilityError({...period,fleet:f.id},state.rentals,now)}));
+ const available=availability.filter(item=>!item.reason).length;
+ const summary=`<p id="availabilitySummary" class="hint" role="status">Disponíveis: ${available} · Indisponíveis: ${availability.length-available} · Total: ${availability.length}</p>`;
+ if(!availability.length){result.innerHTML=summary+'<p class="empty">Nenhum reboque cadastrado para consultar.</p>';return;}
+ result.innerHTML=summary+`<div class="tablewrap"><table><thead><tr><th>Reboque</th><th>Disponibilidade</th><th>Detalhe</th><th>Ação</th></tr></thead><tbody>${availability.map(({f,reason})=>{
   return `<tr><td>${esc(fleetLabel(f))}</td><td>${badge(reason?'Indisponível':'Disponível',reason?'amber':'')}</td><td>${esc(reason||'Sem conflito no período consultado.')}</td><td>${reason?'':`<button type="button" data-prepare-rental="${esc(f.id)}">Preparar reserva</button>`}</td></tr>`;
  }).join('')}</tbody></table></div>`;
 }

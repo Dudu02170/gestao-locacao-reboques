@@ -244,3 +244,32 @@ test('navegacao renderiza uma vez e hash externo ou retorno continuam atualizand
  context.location.hash='#invalida';context.window.onhashchange();assert.equal(context.page,'agenda');
  assert.deepEqual(renders,['agenda','agenda','frota','agenda']);
 });
+
+
+test('resumo real de disponibilidade usa mesmas decisoes das linhas trata frota vazia e recusa intervalo invalido sem mutacao',()=>{
+ const source=readFileSync(join(__dirname,'../app.js'),'utf8');
+ const start=source.indexOf('function renderAvailability(){'),end=source.indexOf('function prepareAvailableRental(',start);
+ assert.ok(start>=0&&end>start);
+ const state={fleet:[{id:1},{id:2},{id:3},{id:4}],rentals:[
+  structuredClone(reservation),
+  {...structuredClone(reservation),id:101,fleet:2,status:'Em locação',start:'2020-01-01T07:00',end:'2020-01-01T13:00'},
+  {...structuredClone(reservation),id:102,fleet:3,status:'Concluída'},
+  {...structuredClone(reservation),id:103,fleet:4,status:'Cancelada'}
+ ]};
+ const form={elements:{start:{value:'2099-01-10T08:00'},end:{value:'2099-01-10T12:00'}},dataset:{}},result={innerHTML:''};
+ const context={$:s=>s==='#availabilityForm'?form:result,state,Rules,esc:String,badge:String,fleetLabel:f=>'Unidade QA '+f.id};
+ vm.runInNewContext(source.slice(start,end),context);
+ const render=()=>vm.runInNewContext('renderAvailability();',context);
+ const summary=()=>result.innerHTML.match(/id="availabilitySummary"[^>]*>([^<]+)/)?.[1];
+ const before=structuredClone(state);
+ render();assert.equal(summary(),'Disponíveis: 2 · Indisponíveis: 2 · Total: 4');
+ assert.equal((result.innerHTML.match(/data-prepare-rental=/g)||[]).length,2);
+ form.elements.start.value='2099-01-10T13:00';form.elements.end.value='2099-01-10T14:00';render();
+ assert.equal(summary(),'Disponíveis: 3 · Indisponíveis: 1 · Total: 4');
+ assert.equal((result.innerHTML.match(/data-prepare-rental=/g)||[]).length,3);assert.deepEqual(state,before);
+ form.elements.end.value=form.elements.start.value;render();assert.equal(summary(),undefined);assert.match(result.innerHTML,/role="alert"/);assert.doesNotMatch(result.innerHTML,/data-prepare-rental=/);
+ state.fleet=[];const empty=structuredClone(state);form.elements.end.value='2099-01-10T14:00';render();
+ assert.equal(summary(),'Disponíveis: 0 · Indisponíveis: 0 · Total: 0');
+ assert.match(result.innerHTML,/Nenhum reboque cadastrado/);assert.doesNotMatch(result.innerHTML,/<table|<button/);assert.deepEqual(state,empty);
+ state.fleet=structuredClone(before.fleet);render();assert.equal(summary(),'Disponíveis: 3 · Indisponíveis: 1 · Total: 4');assert.deepEqual(state,before);
+});

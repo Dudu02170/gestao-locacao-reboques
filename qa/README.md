@@ -53,3 +53,13 @@ Dois Selenium novos (45 previstos, 43 anteriores intactos) verificam centavo pen
 
 ## Redesenho único por navegação (QA-REB-006)
 A primeira execução passou 20 Node e 43/45 Selenium; dois cenários anteriores sofreram elemento obsoleto. go e hashchange redesenhavam a mesma página em sequência. O handler agora ignora a rota já exibida, mantendo navegação externa/retorno e reabertura explícita. Um Node novo comprova duas renderizações antes e uma depois. 21 Node locais aprovados; 45 Selenium intactos aguardam regressão integral no Actions/PR #3. Asserções/suporte anteriores preservados.
+
+
+## Resumo da disponibilidade no período
+Após consulta válida, Disponíveis/Indisponíveis/Total resumem toda a frota consultada. A mesma avaliação por unidade gera contagem, linhas, motivos e ações, mantendo sobreposição/bordas, atraso e exclusão de reservas concluídas/canceladas. Lista de locações registrada continua uma consulta independente. Frota vazia mostra totais zero e Nenhum reboque cadastrado para consultar, sem tabela/ações vazias. Não cria unidade ou reserva.
+
+Editar o período ou enviar intervalo inválido remove o resumo anterior. Redesenho recompõe a consulta submetida com estado atual, inclusive após reserva confirmada; recuperação e frota restaurada recalculam totais. Não grava preferências/dados para consultar nem reserva/trava unidade; preparação/confirmação mantêm revalidação existente.
+
+Aceitação: dois Selenium novos, 47 previstos com os 45 anteriores intactos. Conferem totais/linhas/ações para conflito/atraso/inativas/borda, independência dos filtros da lista, edição/invalidez/redesenho/recuperação, reserva real da UI em cloud fictício, frota vazia/restaurada e estado/gravações completos. Preparações de frota são saves explícitos do adaptador existente, contados separadamente. Um Node novo executa renderAvailability real/Rules, total 22 previstos com os 21 anteriores intactos, incluindo vazio/inválido/recuperação e imutabilidade. Cloud/sandbox/suporte/dependências e regras de domínio intactos. Conferir resultado/logs integrais no Actions/PR #3.
+
+Limites: Chrome com cloud em memória, sem Firebase/SDK/regras/autorização/pagamentos/concorrência reais ou backend Java existente. Contagem é estado observado, não garantia de reserva futura ou exclusão mútua. Frota vazia/restaurada é fixture isolada, sem ampliar cadastro/remoção da frota na aplicação; calendário visual nativo/outros navegadores e Firebase Emulator permanecem pendentes. Sem dado real, envio externo, migração ou serviço/dependência nova. Branch fix/saldo-legado dependente do PR #1 aberto; PR #2 independente preservado, fora da main e sem merge/force-push. Executar cd qa && npm install && npm test; node --test qa/payments.test.cjs qa/availability.test.cjs na raiz.

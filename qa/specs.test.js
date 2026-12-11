@@ -664,3 +664,65 @@ scenario('consulta com saldo permanece apos pagamento rejeitado e confirmado rec
  await p.click('[data-page="frota"]');await p.click('[data-page="agenda"]');
  assert.equal(await (await p.element('#rentalBalance')).getAttribute('value'),'');assert.deepEqual(await availabilityState(p),saved);
 });
+
+
+async function availabilitySummary(p){
+ return p.text('#availabilitySummary');
+}
+async function noAvailabilitySummary(p){
+ assert.equal((await p.driver.findElements({css:'#availabilitySummary'})).length,0);
+}
+scenario('resumo de disponibilidade conta frota completa e some em periodo editado ou invalido sem gravar',async p=>{
+ await p.open('/?qaAvailability=states');await p.waitText('#cloud-status','Sandbox QA');await p.click('[data-page="agenda"]');
+ const before=await availabilityState(p);await noAvailabilitySummary(p);
+ for(const [start,end,summary,statuses] of [
+  ['2099-01-10T08:00','2099-01-10T12:00','Disponíveis: 2 · Indisponíveis: 2 · Total: 4',['Indisponível','Indisponível','Disponível','Disponível']],
+  ['2099-01-10T13:00','2099-01-10T14:00','Disponíveis: 3 · Indisponíveis: 1 · Total: 4',['Disponível','Indisponível','Disponível','Disponível']]
+ ]){
+  await availability(p,start,end);assert.equal(await availabilitySummary(p),summary);
+  assert.deepEqual(await availabilityStatuses(p),statuses);
+  assert.equal((await p.driver.findElements({css:'#availabilityResults [data-prepare-rental]'})).length,statuses.filter(s=>s==='Disponível').length);
+  assert.equal(await (await p.element('#availabilitySummary')).getAttribute('role'),'status');
+  await p.click('[data-page="agenda"]');assert.equal(await availabilitySummary(p),summary);
+ }
+ // A lista registrada é outra consulta; seus filtros não alteram o total da disponibilidade.
+ await p.fill('#rentalSearch','Sem locacao QA');await p.select('#rentalStatus','Cancelada');
+ assert.deepEqual(await rentalIds(p),[]);assert.equal(await availabilitySummary(p),'Disponíveis: 3 · Indisponíveis: 1 · Total: 4');
+ await p.driver.executeScript('const f=document.getElementById("availabilityForm");f.elements.end.value="2099-01-10T12:00";f.elements.end.dispatchEvent(new Event("input",{bubbles:true}));');
+ await p.waitText('#availabilityResults','Período alterado. Consulte novamente.');await noAvailabilitySummary(p);
+ await p.click('[data-page="agenda"]');await noAvailabilitySummary(p);
+ await p.click('#availabilityForm button[type="submit"]');await p.waitText('#availabilityResults [role="alert"]','posterior à retirada');await noAvailabilitySummary(p);
+ await p.click('[data-page="agenda"]');await noAvailabilitySummary(p);
+ await availability(p,'2099-01-10T08:00','2099-01-10T12:00');
+ assert.equal(await availabilitySummary(p),'Disponíveis: 2 · Indisponíveis: 2 · Total: 4');
+ assert.deepEqual(await availabilityState(p),before);
+});
+
+scenario('resumo recalcula reserva confirmada distingue frota vazia e recupera consulta sem gravacoes extras',async p=>{
+ await open(p);await p.click('[data-page="agenda"]');
+ const start='2099-01-10T08:15',end='2099-01-10T12:45';await availability(p,start,end);
+ const before=await availabilityState(p);
+ assert.equal(await availabilitySummary(p),'Disponíveis: 3 · Indisponíveis: 1 · Total: 4');
+ await p.click(prepareButton(2));await p.fill('#rf [name="price"]','110.25');
+ await p.click('#rf button.primary');await p.waitText('#toast','Reserva registrada.');
+ assert.equal(await availabilitySummary(p),'Disponíveis: 2 · Indisponíveis: 2 · Total: 4');
+ assert.deepEqual(await availabilityValues(p),{start,end});
+ assert.deepEqual(await availabilityStatuses(p),['Indisponível','Indisponível','Disponível','Disponível']);
+ const booked=await availabilityState(p);assert.equal(booked.saves.length,1);assert.deepEqual(booked.memory,booked.saved);
+ assert.equal(booked.saved.rentals.length,before.saved.rentals.length+1);
+ assert.deepEqual(booked.saved.rentals[0],before.saved.rentals[0]);assert.deepEqual(booked.saved.clients,before.saved.clients);assert.deepEqual(booked.saved.fleet,before.saved.fleet);
+ const created=booked.saved.rentals.at(-1);assert.equal(created.fleet,2);assert.equal(created.start,start);assert.equal(created.end,end);
+ // Estado vazio e restauração são preparação explícita pelo adaptador já existente, não cadastro/remoção reais.
+ await p.driver.executeAsyncScript('const done=arguments[arguments.length-1];state.fleet=[];window.rvCloud.save(state).then(()=>done(),e=>done(String(e)));');
+ await p.click('[data-page="agenda"]');const empty=await availabilityState(p);assert.equal(empty.saves.length,2);
+ assert.equal(await availabilitySummary(p),'Disponíveis: 0 · Indisponíveis: 0 · Total: 0');
+ await p.waitText('#availabilityResults','Nenhum reboque cadastrado para consultar.');
+ assert.deepEqual(await availabilityStatuses(p),[]);assert.equal((await p.driver.findElements({css:'#availabilityResults button,#availabilityResults table'})).length,0);
+ await availability(p,start,end);assert.deepEqual(await availabilityState(p),empty);
+ await p.driver.executeAsyncScript('const fleet=arguments[0],done=arguments[arguments.length-1];state.fleet=fleet;window.rvCloud.save(state).then(()=>done(),e=>done(String(e)));',before.saved.fleet);
+ await p.click('[data-page="agenda"]');const restored=await availabilityState(p);assert.equal(restored.saves.length,3);
+ assert.equal(await availabilitySummary(p),'Disponíveis: 2 · Indisponíveis: 2 · Total: 4');
+ assert.deepEqual(await availabilityStatuses(p),['Indisponível','Indisponível','Disponível','Disponível']);
+ await availability(p,start,end);assert.deepEqual(await availabilityState(p),restored);
+ assert.deepEqual(restored.saved.rentals,booked.saved.rentals);assert.deepEqual(restored.saved.clients,booked.saved.clients);
+});
