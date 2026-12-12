@@ -8,6 +8,9 @@ Sistema web para uma locadora de reboques controlar **agenda, clientes, frota e 
 
 - **Visão geral:** retiradas e devoluções do dia, locações em andamento, atrasos e saldo a receber, com navegação por semana.
 - **Agenda e locações:** reserva por reboque e por período (meio período ou integral), com bloqueio de conflito de horário e de reboque com devolução atrasada.
+- **Disponibilidade por período:** consulta da frota por retirada/devolução desejadas, com conflitos de horário e devoluções atrasadas. Unidades disponíveis oferecem **Preparar reserva**, que revalida e copia unidade/horários para um rascunho. Informe o valor combinado e revise a modalidade antes de confirmar; consultar, abrir ou cancelar não grava uma reserva.
+- **Locações registradas:** filtros combinados por situação e busca sem distinção de acentos/maiúsculas por cliente, reboque e placas; contagem, estado vazio e limpeza sem alterar reservas ou valores.
+- **Período das locações registradas:** filtros De/Até inclusivos, pelas datas de retirada/devolução, incluindo locações que atravessam o intervalo. Combine com situação e busca; limites independentes, erro de período invertido e limpeza sem alterar dados.
 - **Clientes:** cadastro com dois telefones, contato extra e endereço; vários veículos por cliente (placa no padrão antigo ou Mercosul); conferência da CNH com validade.
 - **Retirada e devolução:** checklists obrigatórios (documentos, placa, engate, iluminação, pneus), registro do horário real e de adicionais combinados.
 - **Recebimentos:** pagamentos parciais e estornos (Pix, dinheiro, cartão, transferência), com saldo calculado em centavos para evitar erro de arredondamento.
@@ -53,3 +56,23 @@ JavaScript · HTML · CSS · Firebase Authentication · Cloud Firestore · Fireb
 ## Autor
 
 **Eduardo Consul** · [LinkedIn](https://www.linkedin.com/in/eduardo-consul/) · [GitHub](https://github.com/Dudu02170)
+
+Na agenda, o resumo das locações exibidas acompanha busca, situação e período: quantidade por situação e saldo pendente das não canceladas, incluindo concluídas. O saldo usa o valor integral de cada locação, sem rateio pelos dias consultados; não é um relatório de caixa.
+
+Ao redesenhar a agenda após uma gravação, a consulta de locações mantém busca, situação e período, recalculando lista e resumo com os dados atuais. Limpar filtros continua removendo todos os critérios; sair da agenda e voltar reinicia a consulta. Os critérios não são gravados nem persistem entre recargas.
+
+O calendário diário só exige confirmar uma devolução pendente como atraso quando o horário previsto já passou. Uma devolução ainda futura não bloqueia automaticamente os horários posteriores; sobreposições de reservas continuam impedidas. A consulta por período e a validação ao reservar mantêm suas regras existentes.
+
+O dia consultado no calendário permanece ao redesenhar a agenda, inclusive após registrar um pagamento. Sair e voltar reinicia em hoje; a seleção não é gravada. Apagar a data remove os horários e pede um dia válido, sem oferecer reserva para uma data vazia. A disponibilidade por período continua sendo uma consulta independente.
+
+A disponibilidade por período também mantém os horários ao redesenhar a agenda. Uma consulta já submetida é recalculada com os dados atuais, inclusive após pagamento ou nova reserva. Período editado sem consulta continua pedindo nova consulta; intervalo inválido conserva o erro. Sair da agenda e voltar reinicia os horários de referência. Nada disso grava a preferência ou reserva uma unidade.
+
+A lista de **Locações registradas** permite filtrar por unidade exata da frota atual, combinando reboque, busca, situação e período. Contagens e saldo resumem somente os resultados encontrados. A seleção permanece nos redesenhos da agenda; Limpar filtros retorna a Todos os reboques. Consultar não reserva unidade nem altera registros.
+
+Os calendários diário e semanal reconhecem a mesma unidade pelo ID numérico ou por sua representação textual exata, como a lista de locações. O total exibido no painel acompanha a frota carregada. Consultar não converte nem regrava IDs, não cria unidades e não substitui a revalidação de disponibilidade ao confirmar uma reserva.
+
+Na lista de locações, o filtro **Saldo** permite consultar **Com saldo** ou **Sem saldo**, sempre excluindo canceladas dessas duas opções. Usa centavos e combina com unidade, situação, busca e período. Ao registrar um pagamento, mantém os filtros e recalcula lista/resumo; liquidar o valor retira a locação da consulta Com saldo. Consultar não grava dados nem realiza cobrança.
+
+A consulta de disponibilidade por período mostra totais de unidades disponíveis e indisponíveis para a frota inteira, junto às linhas e ações. Período editado ou inválido remove os totais anteriores; nova consulta e redesenho os recalculam com o estado atual. Frota vazia informa que não há reboques cadastrados. Consultar não grava nem garante uma reserva futura; a confirmação continua revalidando disponibilidade.
+
+Em Disponibilidade por período, marque **Somente disponíveis** para ver apenas as unidades sem impedimento. O resumo continua mostrando toda a frota; desmarque para conferir os motivos das indisponíveis. A seleção acompanha redesenhos/reserva confirmada e reinicia ao sair/voltar da agenda. Alterar o filtro não submete um período ainda não consultado ou editado, não grava dados e não garante uma reserva futura.
