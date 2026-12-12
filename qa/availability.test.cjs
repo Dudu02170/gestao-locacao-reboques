@@ -273,3 +273,46 @@ test('resumo real de disponibilidade usa mesmas decisoes das linhas trata frota 
  assert.match(result.innerHTML,/Nenhum reboque cadastrado/);assert.doesNotMatch(result.innerHTML,/<table|<button/);assert.deepEqual(state,empty);
  state.fleet=structuredClone(before.fleet);render();assert.equal(summary(),'Disponíveis: 3 · Indisponíveis: 1 · Total: 4');assert.deepEqual(state,before);
 });
+
+test('somente disponiveis projeta linhas preserva totais e nao consulta periodo editado nem altera estado',()=>{
+ const source=readFileSync(join(__dirname,'../app.js'),'utf8');
+ const start=source.indexOf('function bindAvailability('),end=source.indexOf('function prepareAvailableRental(',start);
+ const state={fleet:[{id:1},{id:2},{id:3},{id:4}],rentals:[
+  structuredClone(reservation),
+  {...structuredClone(reservation),id:101,fleet:3,status:'Em locação',start:'2020-01-01T07:00',end:'2020-01-01T13:00'},
+  {...structuredClone(reservation),id:102,fleet:4,status:'Cancelada'}
+ ]};
+ const form={elements:{start:{value:'2099-01-10T08:00'},end:{value:'2099-01-10T12:00'}},dataset:{}};
+ const result={innerHTML:'Informe o período e consulte a frota.'},filter={checked:false};
+ const context={$:s=>({'#availabilityForm':form,'#availabilityResults':result,'#availabilityOnlyAvailable':filter}[s]),
+  state,Rules,esc:String,badge:String,fleetLabel:f=>'Unidade QA '+f.id};
+ vm.runInNewContext(source.slice(start,end),context);const before=structuredClone(state);
+ vm.runInNewContext('bindAvailability();',context);
+ filter.checked=true;filter.onchange();assert.match(result.innerHTML,/Informe o período/);assert.equal(form.dataset.consulted,undefined);
+ form.onsubmit({preventDefault(){}});
+ const summary=()=>result.innerHTML.match(/id="availabilitySummary"[^>]*>([^<]+)/)?.[1];
+ assert.equal(summary(),'Disponíveis: 2 · Indisponíveis: 2 · Total: 4');
+ assert.doesNotMatch(result.innerHTML,/Unidade QA [13]/);assert.match(result.innerHTML,/Unidade QA 2/);assert.match(result.innerHTML,/Unidade QA 4/);
+ assert.equal((result.innerHTML.match(/data-prepare-rental=/g)||[]).length,2);
+ filter.checked=false;filter.onchange();assert.match(result.innerHTML,/Unidade QA 1/);assert.match(result.innerHTML,/Unidade QA 3/);
+ assert.equal(summary(),'Disponíveis: 2 · Indisponíveis: 2 · Total: 4');
+ form.oninput();filter.checked=true;filter.onchange();assert.match(result.innerHTML,/Período alterado/);
+ assert.equal(summary(),undefined);assert.doesNotMatch(result.innerHTML,/data-prepare-rental/);
+ vm.runInNewContext('bindAvailability({start:"2099-01-10T08:00",end:"2099-01-10T12:00",consulted:true,onlyAvailable:true});',context);
+ assert.equal(filter.checked,true);assert.equal(summary(),'Disponíveis: 2 · Indisponíveis: 2 · Total: 4');
+ assert.doesNotMatch(result.innerHTML,/Unidade QA [13]/);assert.deepEqual(state,before);
+ form.elements.end.value=form.elements.start.value;form.onsubmit({preventDefault(){}});
+ assert.equal(summary(),undefined);assert.match(result.innerHTML,/role="alert"/);assert.doesNotMatch(result.innerHTML,/data-prepare-rental/);
+ filter.checked=false;filter.onchange();assert.match(result.innerHTML,/role="alert"/);
+ form.elements.end.value='2099-01-10T12:00';form.onsubmit({preventDefault(){}});
+ assert.equal(summary(),'Disponíveis: 2 · Indisponíveis: 2 · Total: 4');assert.deepEqual(state,before);
+ filter.checked=true;
+ state.rentals.push({...structuredClone(reservation),id:103,fleet:2},{...structuredClone(reservation),id:104,fleet:4});
+ const booked=structuredClone(state);filter.onchange();
+ assert.equal(summary(),'Disponíveis: 0 · Indisponíveis: 4 · Total: 4');
+ assert.match(result.innerHTML,/Nenhum reboque disponível/);assert.doesNotMatch(result.innerHTML,/<table|data-prepare-rental/);
+ filter.checked=false;filter.onchange();assert.match(result.innerHTML,/Unidade QA 2/);assert.deepEqual(state,booked);
+ state.fleet=[];filter.checked=true;filter.onchange();
+ assert.equal(summary(),'Disponíveis: 0 · Indisponíveis: 0 · Total: 0');assert.match(result.innerHTML,/Nenhum reboque cadastrado/);
+ assert.doesNotMatch(result.innerHTML,/<table|data-prepare-rental/);
+});

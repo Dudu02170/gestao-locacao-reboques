@@ -726,3 +726,92 @@ scenario('resumo recalcula reserva confirmada distingue frota vazia e recupera c
  await availability(p,start,end);assert.deepEqual(await availabilityState(p),restored);
  assert.deepEqual(restored.saved.rentals,booked.saved.rentals);assert.deepEqual(restored.saved.clients,booked.saved.clients);
 });
+
+async function visibleAvailabilityIds12(p){
+ return p.driver.executeScript('return [...document.querySelectorAll("#availabilityResults [data-prepare-rental]")].map(b=>Number(b.dataset.prepareRental))');
+}
+scenario('somente disponiveis filtra linhas sem mudar totais e preserva modo editado invalido e filtros independentes',async p=>{
+ await p.open('/?qaAvailability=states');await p.waitText('#cloud-status','Sandbox QA');await p.click('[data-page="agenda"]');
+ const before=await availabilityState(p);
+ assert.equal(await (await p.element('#availabilityOnlyAvailable')).isSelected(),false);
+ assert.equal(await (await p.element('#availabilityOnlyAvailable')).getAttribute('aria-controls'),'availabilityResults');
+ await (await p.element('#availabilityOnlyAvailable')).sendKeys(' ');
+ assert.equal(await (await p.element('#availabilityOnlyAvailable')).isSelected(),true);
+ await p.waitText('#availabilityResults','Informe o período e consulte a frota.');await noAvailabilitySummary(p);
+ await availability(p,'2099-01-10T08:00','2099-01-10T12:00');
+ assert.equal(await availabilitySummary(p),'Disponíveis: 2 · Indisponíveis: 2 · Total: 4');
+ assert.deepEqual(await availabilityStatuses(p),['Disponível','Disponível']);assert.deepEqual(await visibleAvailabilityIds12(p),[3,4]);
+ await p.click('#availabilityOnlyAvailable');
+ assert.deepEqual(await availabilityStatuses(p),['Indisponível','Indisponível','Disponível','Disponível']);
+ await p.waitText('#availabilityResults','já está reservado');await p.waitText('#availabilityResults','Confirme a devolução atrasada');
+ await p.click('#availabilityOnlyAvailable');await p.fill('#rentalSearch','Sem locacao QA');
+ assert.deepEqual(await rentalIds(p),[]);assert.deepEqual(await visibleAvailabilityIds12(p),[3,4]);
+ await p.click('[data-page="agenda"]');
+ assert.equal(await (await p.element('#availabilityOnlyAvailable')).isSelected(),true);
+ assert.deepEqual(await visibleAvailabilityIds12(p),[3,4]);
+ await p.driver.executeScript('const f=document.getElementById("availabilityForm");f.elements.end.value=f.elements.start.value;f.elements.end.dispatchEvent(new Event("input",{bubbles:true}));');
+ await p.click('#availabilityOnlyAvailable');await p.click('#availabilityOnlyAvailable');
+ await p.waitText('#availabilityResults','Período alterado. Consulte novamente.');await noAvailabilitySummary(p);
+ assert.deepEqual(await visibleAvailabilityIds12(p),[]);
+ await p.click('[data-page="agenda"]');
+ assert.equal(await (await p.element('#availabilityOnlyAvailable')).isSelected(),true);
+ await p.waitText('#availabilityResults','Período alterado. Consulte novamente.');
+ await p.click('#availabilityForm button[type="submit"]');await p.waitText('#availabilityResults [role="alert"]','posterior à retirada');
+ await p.click('#availabilityOnlyAvailable');await p.click('#availabilityOnlyAvailable');
+ await p.waitText('#availabilityResults [role="alert"]','posterior à retirada');await noAvailabilitySummary(p);
+ assert.deepEqual(await visibleAvailabilityIds12(p),[]);
+ await availability(p,'2099-01-10T13:00','2099-01-10T14:00');
+ assert.equal(await availabilitySummary(p),'Disponíveis: 3 · Indisponíveis: 1 · Total: 4');
+ assert.deepEqual(await visibleAvailabilityIds12(p),[1,3,4]);
+ assert.deepEqual(await availabilityState(p),before);
+ await p.click('[data-page="frota"]');await p.click('[data-page="agenda"]');
+ assert.equal(await (await p.element('#availabilityOnlyAvailable')).isSelected(),false);await noAvailabilitySummary(p);
+ await p.waitText('#availabilityResults','Informe o período e consulte a frota.');
+ assert.deepEqual(await availabilityState(p),before);
+});
+
+scenario('somente disponiveis acompanha reserva confirmada distingue nenhuma disponivel de frota vazia e recupera',async p=>{
+ await open(p);await p.click('[data-page="agenda"]');
+ const start='2099-01-10T08:15',end='2099-01-10T12:45';await availability(p,start,end);
+ await p.click('#availabilityOnlyAvailable');const before=await availabilityState(p);
+ assert.deepEqual(await visibleAvailabilityIds12(p),[2,3,4]);
+ await p.click(prepareButton(2));await p.click('#rf button[type="button"][onclick="closeModal()"]');
+ assert.deepEqual(await availabilityState(p),before);
+ assert.equal(await (await p.element('#availabilityOnlyAvailable')).isSelected(),true);
+ assert.deepEqual(await availabilityValues(p),{start,end});
+ await p.click(prepareButton(2));await p.fill('#rf [name="price"]','110.25');
+ await p.click('#rf button.primary');await p.waitText('#toast','Reserva registrada.');
+ assert.equal(await (await p.element('#availabilityOnlyAvailable')).isSelected(),true);
+ assert.deepEqual(await availabilityValues(p),{start,end});assert.deepEqual(await visibleAvailabilityIds12(p),[3,4]);
+ assert.equal(await availabilitySummary(p),'Disponíveis: 2 · Indisponíveis: 2 · Total: 4');
+ const booked=await availabilityState(p);assert.equal(booked.saves.length,before.saves.length+1);assert.deepEqual(booked.memory,booked.saved);
+ assert.deepEqual(booked.saved.rentals.slice(0,-1),before.saved.rentals);
+ assert.deepEqual(booked.saved.clients,before.saved.clients);assert.deepEqual(booked.saved.fleet,before.saved.fleet);
+ assert.equal(booked.saved.rentals.at(-1).fleet,2);assert.equal(booked.saved.rentals.at(-1).start,start);assert.equal(booked.saved.rentals.at(-1).end,end);
+ // Reservas adicionais/frota vazia são fixtures explícitas no adaptador, sem envio ou alteração real.
+ const applied=await p.driver.executeAsyncScript(`const done=arguments[arguments.length-1],next=structuredClone(state);
+  for(const id of [3,4])next.rentals.push({...structuredClone(next.rentals[0]),id:200+id,fleet:id,
+   trailerSnapshot:structuredClone(next.fleet.find(f=>f.id===id))});
+  window.rvCloud.save(next).then(()=>{state=next;render();done('ok');},e=>done(String(e)));`);
+ assert.equal(applied,'ok');const full=await availabilityState(p);assert.equal(full.saves.length,booked.saves.length+1);
+ await p.waitText('#availabilityResults','Nenhum reboque disponível no período consultado.');
+ assert.equal(await availabilitySummary(p),'Disponíveis: 0 · Indisponíveis: 4 · Total: 4');
+ assert.deepEqual(await visibleAvailabilityIds12(p),[]);assert.equal((await p.driver.findElements({css:'#availabilityResults table'})).length,0);
+ await p.click('#availabilityOnlyAvailable');assert.deepEqual(await availabilityStatuses(p),Array(4).fill('Indisponível'));
+ await p.click('#availabilityOnlyAvailable');await p.waitText('#availabilityResults','Nenhum reboque disponível');
+ assert.deepEqual(await availabilityState(p),full);
+ await p.driver.executeAsyncScript(`const done=arguments[arguments.length-1],next=structuredClone(state);next.fleet=[];
+  window.rvCloud.save(next).then(()=>{state=next;render();done();},e=>done(String(e)));`);
+ const empty=await availabilityState(p);assert.equal(empty.saves.length,full.saves.length+1);
+ await p.waitText('#availabilityResults','Nenhum reboque cadastrado para consultar.');
+ assert.equal(await availabilitySummary(p),'Disponíveis: 0 · Indisponíveis: 0 · Total: 0');
+ assert.equal(await (await p.element('#availabilityOnlyAvailable')).isSelected(),true);
+ await availability(p,start,end);assert.deepEqual(await availabilityState(p),empty);
+ await p.driver.executeAsyncScript(`const done=arguments[arguments.length-1],next=arguments[0];window.rvCloud.save(next).then(()=>{state=next;render();done();},e=>done(String(e)));`,booked.saved);
+ const restored=await availabilityState(p);assert.equal(restored.saves.length,empty.saves.length+1);
+ assert.equal(await (await p.element('#availabilityOnlyAvailable')).isSelected(),true);
+ assert.deepEqual(await visibleAvailabilityIds12(p),[3,4]);assert.deepEqual(await availabilityValues(p),{start,end});
+ assert.equal(await availabilitySummary(p),'Disponíveis: 2 · Indisponíveis: 2 · Total: 4');
+ assert.deepEqual(restored.saved,booked.saved);assert.deepEqual(restored.memory,restored.saved);
+ await p.click('#availabilityOnlyAvailable');assert.deepEqual(await availabilityState(p),restored);
+});
