@@ -316,3 +316,32 @@ test('somente disponiveis projeta linhas preserva totais e nao consulta periodo 
  assert.equal(summary(),'Disponíveis: 0 · Indisponíveis: 0 · Total: 0');assert.match(result.innerHTML,/Nenhum reboque cadastrado/);
  assert.doesNotMatch(result.innerHTML,/<table|data-prepare-rental/);
 });
+
+
+test('unidade exata na disponibilidade combina filtro de disponiveis sem mudar totais ou consultar edicao',()=>{
+ const source=readFileSync(join(__dirname,'../app.js'),'utf8');
+ const start=source.indexOf('function bindAvailability('),end=source.indexOf('function prepareAvailableRental(',start);
+ const state={fleet:[{id:1},{id:2},{id:12}],rentals:[structuredClone(reservation)]},before=structuredClone(state);
+ const form={elements:{start:{value:'2099-01-10T08:00'},end:{value:'2099-01-10T12:00'}},dataset:{}};
+ const result={innerHTML:'Informe o período e consulte a frota.'},filter={checked:false},fleet={value:''};
+ const context={$:s=>({'#availabilityForm':form,'#availabilityResults':result,'#availabilityOnlyAvailable':filter,'#availabilityFleet':fleet}[s]),
+  state,Rules,esc:String,badge:String,fleetLabel:f=>'Unidade QA '+f.id};
+ vm.runInNewContext(source.slice(start,end),context);vm.runInNewContext('bindAvailability();',context);
+ fleet.value='12';fleet.onchange();assert.match(result.innerHTML,/Informe o período/);assert.equal(form.dataset.consulted,undefined);
+ form.onsubmit({preventDefault(){}});
+ const summary=()=>result.innerHTML.match(/id="availabilitySummary"[^>]*>([^<]+)/)?.[1];
+ assert.equal(summary(),'Disponíveis: 2 · Indisponíveis: 1 · Total: 3');
+ assert.match(result.innerHTML,/data-prepare-rental="12"/);assert.doesNotMatch(result.innerHTML,/data-prepare-rental="[12]"/);
+ fleet.value='1';fleet.onchange();assert.match(result.innerHTML,/já está reservado/);
+ filter.checked=true;filter.onchange();assert.match(result.innerHTML,/O reboque selecionado não está disponível/);assert.doesNotMatch(result.innerHTML,/<table|data-prepare-rental/);
+ assert.equal(summary(),'Disponíveis: 2 · Indisponíveis: 1 · Total: 3');
+ fleet.value='12';fleet.onchange();assert.match(result.innerHTML,/data-prepare-rental="12"/);
+ form.oninput();fleet.value='2';fleet.onchange();assert.match(result.innerHTML,/Período alterado/);assert.equal(summary(),undefined);
+ vm.runInNewContext('bindAvailability({start:"2099-01-10T08:00",end:"2099-01-10T12:00",consulted:true,onlyAvailable:true,fleet:"12"});',context);
+ assert.equal(fleet.value,'12');assert.equal(filter.checked,true);assert.match(result.innerHTML,/data-prepare-rental="12"/);
+ vm.runInNewContext('bindAvailability({start:"2099-01-10T08:00",end:"2099-01-10T12:00",consulted:true,onlyAvailable:true,fleet:"99"});',context);
+ assert.equal(fleet.value,'');assert.match(result.innerHTML,/data-prepare-rental="2"/);assert.match(result.innerHTML,/data-prepare-rental="12"/);
+ form.elements.end.value=form.elements.start.value;form.onsubmit({preventDefault(){}});
+ fleet.value='1';fleet.onchange();assert.match(result.innerHTML,/role="alert"/);assert.equal(summary(),undefined);assert.doesNotMatch(result.innerHTML,/data-prepare-rental/);
+ assert.deepEqual(state,before);
+});

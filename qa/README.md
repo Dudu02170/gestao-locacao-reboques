@@ -66,3 +66,7 @@ Limites: Chrome com cloud em memória, sem Firebase/SDK/regras/autorização/pag
 
 ## Somente disponíveis na consulta por período
 Dois Selenium novos (49 previstos) e um Node novo (23 no total) mantêm todos os anteriores: projeção das linhas sem reduzir totais, teclado, motivos/nenhuma disponível/frota vazia, seleção em redesenho/reserva, consulta editada/inválida, independência e estado/gravações completos. Seleção fora do formulário não submete nem valida horários automaticamente. UI/reserva em cloud fictício; frota e reservas adicionais são fixtures explícitas, sem integração real. Sintaxe e 23/23 Node locais aprovados; conferir Actions/logs no PR #3. Cloud/suporte/dependências e Rules intactos; critérios/limites em KNOWN_ISSUES.md.
+
+
+## Unidade exata na disponibilidade
+Dois Selenium novos (51 previstos, 49 anteriores intactos) verificam nome/placa literal e unidade 1/12, interseção com Somente disponíveis e resumo global, consulta independente, edição/erro/recuperação, redraw/saída-retorno, reserva e unidade removida/restaurada com dados completos e escritas separadas da fixture. Um Node novo de bind/render reais (24 no total) valida projeção/identidade/fallback/erro/imutabilidade. 24/24 Node locais e sintaxe aprovados; conferir regressão integral/logs no Actions/PR #3. Cloud/suporte/adaptadores/dependências/Rules intactos; sem Firebase/autorização/pagamento/concorrência reais ou Java/backend. Critérios e limites em KNOWN_ISSUES.md.
