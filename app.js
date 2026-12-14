@@ -56,15 +56,27 @@ function renderRentalSummary(rentals){
   `<div><dt>Saldo das não canceladas</dt><dd data-summary-balance>${money(pending)}</dd></div>`;
 }
 function availabilityPanel(){
- return `<section class="card" aria-labelledby="availabilityTitle"><div class="cardhead"><h2 id="availabilityTitle">Disponibilidade por período</h2></div><form id="availabilityForm" novalidate style="padding:16px"><div class="grid2">${field('Retirada desejada','start',today()+'T07:00','datetime-local')}${field('Devolução desejada','end',today()+'T13:00','datetime-local')}</div><p class="hint">Consulte a frota para o intervalo combinado. A consulta não cria uma reserva. Preparar reserva copia unidade e horários para um rascunho; revise a modalidade e informe o valor combinado. A disponibilidade será conferida novamente.</p><button class="primary" type="submit">Consultar disponibilidade</button></form><div style="padding:0 16px 12px"><label for="availabilityFleet">Reboque na disponibilidade</label><select id="availabilityFleet" aria-controls="availabilityResults" aria-describedby="availabilityFilterHelp"><option value="">Todos os reboques</option>${state.fleet.map(f=>`<option value="${esc(f.id)}">${esc(fleetLabel(f))}</option>`).join('')}</select><label><input id="availabilityOnlyAvailable" type="checkbox" aria-controls="availabilityResults" aria-describedby="availabilityFilterHelp" style="width:auto"> Somente disponíveis</label><p id="availabilityFilterHelp" class="hint">O resumo considera toda a frota. O filtro muda apenas as linhas exibidas.</p></div><div id="availabilityResults" aria-live="polite"><p class="empty">Informe o período e consulte a frota.</p></div></section>`;
+ return `<section class="card" aria-labelledby="availabilityTitle"><div class="cardhead"><h2 id="availabilityTitle">Disponibilidade por período</h2></div><form id="availabilityForm" novalidate style="padding:16px"><div class="grid2">${field('Retirada desejada','start',today()+'T07:00','datetime-local')}${field('Devolução desejada','end',today()+'T13:00','datetime-local')}</div><p class="hint">Consulte a frota para o intervalo combinado. A consulta não cria uma reserva. Preparar reserva copia unidade e horários para um rascunho; revise a modalidade e informe o valor combinado. A disponibilidade será conferida novamente.</p><button class="primary" type="submit">Consultar disponibilidade</button></form><div style="padding:0 16px 12px"><label for="availabilityFleet">Reboque na disponibilidade</label><select id="availabilityFleet" aria-controls="availabilityResults" aria-describedby="availabilityFilterHelp"><option value="">Todos os reboques</option>${state.fleet.map(f=>`<option value="${esc(f.id)}">${esc(fleetLabel(f))}</option>`).join('')}</select><label><input id="availabilityOnlyAvailable" type="checkbox" aria-controls="availabilityResults" aria-describedby="availabilityFilterHelp" style="width:auto"> Somente disponíveis</label><button id="availabilityClearFilters" type="button" disabled aria-controls="availabilityResults">Limpar filtros da disponibilidade</button><p id="availabilityFilterHelp" class="hint">O resumo considera toda a frota. O filtro muda apenas as linhas exibidas.</p></div><div id="availabilityResults" aria-live="polite"><p class="empty">Informe o período e consulte a frota.</p></div></section>`;
 }
 function bindAvailability(values=null){
  const form=$('#availabilityForm'),result=$('#availabilityResults');
  if(values){form.elements.start.value=values.start;form.elements.end.value=values.end;}
- const fleetFilter=$('#availabilityFleet');
- if(fleetFilter){fleetFilter.value=values?.fleet&&state.fleet.some(f=>String(f.id)===values.fleet)?values.fleet:'';fleetFilter.onchange=()=>{if(form.dataset.consulted==='yes')renderAvailability();};}
- const filter=$('#availabilityOnlyAvailable');
- if(filter){filter.checked=values?.onlyAvailable===true;filter.onchange=()=>{if(form.dataset.consulted==='yes')renderAvailability();};}
+ const fleetFilter=$('#availabilityFleet'),filter=$('#availabilityOnlyAvailable'),clear=$('#availabilityClearFilters');
+ const updateFilters=()=>{
+  if(clear)clear.disabled=!(fleetFilter?.value||filter?.checked);
+  if(form.dataset.consulted==='yes')renderAvailability();
+ };
+ if(fleetFilter){fleetFilter.value=values?.fleet&&state.fleet.some(f=>String(f.id)===values.fleet)?values.fleet:'';fleetFilter.onchange=updateFilters;}
+ if(filter){filter.checked=values?.onlyAvailable===true;filter.onchange=updateFilters;}
+ if(clear){
+  clear.disabled=!(fleetFilter?.value||filter?.checked);
+  clear.onclick=()=>{
+   if(fleetFilter)fleetFilter.value='';
+   if(filter)filter.checked=false;
+   updateFilters();
+   fleetFilter?.focus();
+  };
+ }
  result.onclick=event=>{const button=event.target.closest('button[data-prepare-rental]');if(button&&result.contains(button))prepareAvailableRental(button.dataset.prepareRental);};
  form.oninput=()=>{delete form.dataset.consulted;form.dataset.changed='yes';result.innerHTML='<p class="empty">Período alterado. Consulte novamente.</p>';};
  form.onsubmit=e=>{e.preventDefault();renderAvailability();};
