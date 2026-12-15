@@ -80,3 +80,8 @@ Em Disponibilidade por período, marque **Somente disponíveis** para ver apenas
 Em **Disponibilidade por período**, o seletor **Reboque na disponibilidade** consulta uma unidade exata e combina com Somente disponíveis. O resumo mantém o total da frota inteira. Seleção acompanha redesenhos/reservas e reinicia ao sair/voltar; unidade removida volta a Todos. Trocar o filtro não submete um período editado ou ainda não consultado. Nenhuma consulta grava dados ou substitui a revalidação ao confirmar reserva.
 
 Em **Disponibilidade por período**, **Limpar filtros da disponibilidade** retorna a todas as unidades e desmarca Somente disponíveis, preservando horários e a consulta de locações registradas. Não submete um período editado ou ainda não consultado; período inválido continua pedindo correção. Ao concluir, o foco volta ao seletor de reboque. Limpar não grava nem reserva uma unidade.
+
+
+### Impedimentos na consulta de disponibilidade
+
+Cada unidade indisponível permite expandir as locações que impedem o período, com situação, retirada/devolução (incluindo ano) e acesso ao detalhe existente. A relação segue as mesmas regras de sobreposição e atraso da consulta. Abrir o detalhe revalida o impedimento; consultar e abrir/fechar não grava dados.

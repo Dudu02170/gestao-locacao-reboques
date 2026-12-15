@@ -944,3 +944,54 @@ scenario('limpar disponibilidade acompanha reserva confirmada e frota vazia sem 
  assert.equal(await (await p.element('#availabilityClearFilters')).isEnabled(),false);
  assert.deepEqual(await availabilityValues(p),{start,end});assert.deepEqual(await visibleAvailabilityIds12(p),[3,4]);
 });
+
+
+async function availabilityConflictIds(p){
+ return p.driver.executeScript('return [...document.querySelectorAll("#availabilityResults [data-availability-rental]")].map(b=>Number(b.dataset.availabilityRental))');
+}
+scenario('impedimentos mostram reserva e devolucao atrasada com ano e detalhe sem gravar',async p=>{
+ await p.open('/?qaAvailability=states');await p.waitText('#cloud-status','Sandbox QA');await p.click('[data-page="agenda"]');
+ const before=await availabilityState(p),start='2099-01-10T08:00',end='2099-01-10T12:00';
+ await p.fill('#rentalSearch','Cliente QA');const filters=await rentalFilterValues(p);
+ await availability(p,start,end);
+ assert.deepEqual(await availabilityConflictIds(p),[100,101]);
+ assert.equal(await availabilitySummary(p),'Disponíveis: 2 · Indisponíveis: 2 · Total: 4');
+ for(const [row,id,status,year] of [[1,100,'Reservada','2099'],[2,101,'Em locação','2020']]){
+  const selector='#availabilityResults tbody tr:nth-child('+row+') details';
+  await p.click(selector+' summary');const text=await p.text(selector);
+  assert.ok(text.includes(status));assert.ok(text.includes(year));assert.ok(text.includes('07:00'));assert.ok(text.includes('13:00'));
+  await p.click('[data-availability-rental="'+id+'"]');await p.waitText('#modal','Cliente QA');await p.waitText('#modal',status);
+  assert.equal(await p.driver.executeScript('return document.getElementById("modal").open'),true);
+  await p.click('#modal button[aria-label="Fechar"]');
+  assert.equal(await p.driver.executeScript('return document.getElementById("modal").open'),false);
+  assert.deepEqual(await availabilityValues(p),{start,end});assert.deepEqual(await rentalFilterValues(p),filters);
+  assert.deepEqual(await availabilityState(p),before);
+ }
+ await p.select('#availabilityFleet','1');assert.deepEqual(await availabilityConflictIds(p),[100]);
+ await p.click('#availabilityOnlyAvailable');assert.deepEqual(await availabilityConflictIds(p),[]);
+ await p.click('#availabilityClearFilters');assert.deepEqual(await availabilityConflictIds(p),[100,101]);
+ await p.driver.executeScript('const f=document.getElementById("availabilityForm");f.elements.end.value=f.elements.start.value;f.elements.end.dispatchEvent(new Event("input",{bubbles:true}));');
+ assert.deepEqual(await availabilityConflictIds(p),[]);
+ await p.click('#availabilityForm button[type="submit"]');await p.waitText('#availabilityResults [role="alert"]','posterior à retirada');
+ assert.deepEqual(await availabilityConflictIds(p),[]);assert.deepEqual(await availabilityState(p),before);
+});
+scenario('impedimentos incluem todas sobreposicoes excluem bordas e recusam acao obsoleta',async p=>{
+ await open(p);await p.click('[data-page="agenda"]');
+ const applied=await p.driver.executeAsyncScript('const done=arguments[arguments.length-1],next=structuredClone(state);next.rentals.push({...structuredClone(next.rentals[0]),id:104,start:"2099-01-10T09:00",end:"2099-01-10T11:00"},{...structuredClone(next.rentals[0]),id:105,start:"2099-01-10T12:00",end:"2099-01-10T13:00"});window.rvCloud.save(next).then(()=>{state=next;render();done("ok")},e=>done(String(e)))');
+ assert.equal(applied,'ok');const before=await availabilityState(p),start='2099-01-10T08:00',end='2099-01-10T12:00';
+ await p.select('#availabilityFleet','1');await availability(p,start,end);
+ assert.deepEqual(await availabilityConflictIds(p),[100,104]);
+ await p.click('#availabilityResults details summary');await p.waitText('#availabilityResults details','Locações que impedem este período (2)');
+ await p.click('[data-availability-rental="104"]');await p.waitText('#modal','09:00');await p.waitText('#modal','11:00');
+ await p.click('#modal button[aria-label="Fechar"]');assert.deepEqual(await availabilityState(p),before);
+ // Mudança recebida em memória simula ação antiga; não grava nem altera a fixture persistida.
+ await p.driver.executeScript('state.rentals.find(r=>r.id===104).status="Cancelada"');
+ const changed=await availabilityState(p);
+ await p.click('[data-availability-rental="104"]');
+ assert.equal(await p.driver.executeScript('return document.getElementById("modal").open'),false);
+ assert.deepEqual(await availabilityConflictIds(p),[100]);assert.deepEqual(await availabilityState(p),changed);
+ await availability(p,'2099-01-10T13:00','2099-01-10T14:00');
+ assert.deepEqual(await availabilityConflictIds(p),[]);assert.deepEqual(await availabilityStatuses(p),['Disponível']);
+ assert.deepEqual(await visibleAvailabilityIds12(p),[1]);assert.deepEqual(await availabilityState(p),changed);
+ assert.equal(changed.saves.length,before.saves.length);assert.deepEqual(changed.saved,before.saved);
+});

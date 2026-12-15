@@ -80,3 +80,10 @@ Seleção/estado do botão são recompostos ao redesenhar, inclusive após reser
 Aceitação: dois Selenium novos, 53 previstos com os 51 anteriores literalmente intactos: habilitação/teclado/foco, primeira consulta/projeção/independência, edição/erro/recuperação/redesenho e horários; preparar/cancelar/confirmar, frota vazia/restaurada e estado/snapshots/escritas completos. Fixtures da frota são alterações explícitas no adaptador já existente e contadas separadamente. Um Node novo do bind/render real com DOM mínimo leva total a 25, mantendo os 24 anteriores: limpeza/estado/periodo/erro/foco/imutabilidade. Sintaxe e 25/25 Node locais aprovados; a primeira cópia local estava sem weekly.js (24/25), completada com o arquivo original sem alterar aplicação/asserções para essa falta. Suporte/cloud/fixtures gerais/dependências/Rules intactos. Conferir integral/logs no Actions/PR #3.
 
 Limites: Chrome com cloud em memória, sem Firebase/SDK/regras/autorização/pagamentos/concorrência reais ou backend Java existente. Consulta não garante reserva futura/exclusão mútua; preferência só nesta página. Firebase Emulator, calendário visual nativo e outros navegadores seguem pendentes. Sem dado real, envio externo, migração ou serviço/dependência nova. Branch fix/saldo-legado, base qa/test-automation dependente do PR #1 aberto; PR #2 independente preservado, fora da main, sem merge/force-push.
+
+
+### Impedimentos na disponibilidade — 15/12/2026
+
+Aceitação: listar todas as locações impeditivas da unidade; excluir canceladas, concluídas e bordas adjacentes; incluir devolução atrasada segundo Rules; exibir ano/horários e abrir o detalhe correto; preservar período, filtros e estado ao abrir/fechar. Ação antiga deve revalidar antes de abrir.
+
+Regressão acrescentada: 2 testes Node e 2 cenários Selenium. Um teste Node existente passa a carregar também os novos auxiliares; suas asserções foram preservadas. O sandbox usa dados fictícios e persistência em memória; não valida Firebase real, concorrência entre clientes ou backend Java. A mutação explícita de fixture é separada das verificações de ausência de gravação da consulta.

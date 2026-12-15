@@ -248,7 +248,7 @@ test('navegacao renderiza uma vez e hash externo ou retorno continuam atualizand
 
 test('resumo real de disponibilidade usa mesmas decisoes das linhas trata frota vazia e recusa intervalo invalido sem mutacao',()=>{
  const source=readFileSync(join(__dirname,'../app.js'),'utf8');
- const start=source.indexOf('function renderAvailability(){'),end=source.indexOf('function prepareAvailableRental(',start);
+ const start=source.indexOf('function availabilityBlockers('),end=source.indexOf('function prepareAvailableRental(',start);
  assert.ok(start>=0&&end>start);
  const state={fleet:[{id:1},{id:2},{id:3},{id:4}],rentals:[
   structuredClone(reservation),
@@ -375,4 +375,45 @@ test('limpar disponibilidade remove apenas filtros preserva periodo estado edita
  state.fleet=[];const empty=structuredClone(state);filter.checked=true;filter.onchange();clear.onclick();
  assert.match(result.innerHTML,/Disponíveis: 0 · Indisponíveis: 0 · Total: 0/);assert.match(result.innerHTML,/Nenhum reboque cadastrado/);
  assert.equal(clear.disabled,true);assert.deepEqual(state,empty);
+});
+
+test('impedimentos da disponibilidade seguem Rules para sobreposicoes atraso bordas e estados sem mutacao',()=>{
+ const source=readFileSync(join(__dirname,'../app.js'),'utf8');
+ const start=source.indexOf('function availabilityBlockers('),end=source.indexOf('function showAvailabilityRental(',start);
+ const rows=[structuredClone(reservation),
+  {...reservation,id:101,start:'2099-01-10T09:00',end:'2099-01-10T10:00'},
+  {...reservation,id:102,status:'Cancelada'},{...reservation,id:103,status:'Concluída'},
+  {...reservation,id:104,fleet:2},{...reservation,id:105,start:'2099-01-10T12:00',end:'2099-01-10T13:00'},
+  {...reservation,id:106,fleet:3,status:'Em locação',start:'2026-11-28T07:00',end:'2026-11-28T13:00'}
+ ];
+ const state={rentals:rows},before=structuredClone(state);
+ const context={state,Rules};vm.createContext(context);vm.runInContext(source.slice(start,end),context);
+ context.period=period('08:00','12:00');context.now=now;
+ assert.deepEqual(Array.from(vm.runInContext('availabilityBlockers(period,1,now).map(r=>r.id)',context)),[100,101]);
+ assert.deepEqual(Array.from(vm.runInContext('availabilityBlockers(period,2,now).map(r=>r.id)',context)),[104]);
+ assert.deepEqual(Array.from(vm.runInContext('availabilityBlockers(period,3,now).map(r=>r.id)',context)),[106]);
+ context.period=period('13:00','14:00');
+ assert.deepEqual(Array.from(vm.runInContext('availabilityBlockers(period,1,now).map(r=>r.id)',context)),[]);
+ assert.deepEqual(state,before);
+});
+test('abrir impedimento revalida estado periodo e unidade sem gravar ou aceitar acao obsoleta',()=>{
+ const source=readFileSync(join(__dirname,'../app.js'),'utf8');
+ const start=source.indexOf('function bindAvailability('),end=source.indexOf('function prepareAvailableRental(',start);
+ const state={fleet:[{id:1},{id:2}],rentals:[structuredClone(reservation)]},before=structuredClone(state);
+ const form={elements:{start:{value:'2099-01-10T08:00'},end:{value:'2099-01-10T12:00'}},dataset:{}};
+ const result={innerHTML:'',contains:()=>true},opened=[];
+ const context={$:s=>({'#availabilityForm':form,'#availabilityResults':result}[s]),state,Rules,esc:String,badge:String,fleetLabel:f=>'Unidade QA '+f.id,detail:id=>opened.push(id)};
+ vm.createContext(context);vm.runInContext(source.slice(start,end)+';bindAvailability();',context);
+ const button={dataset:{availabilityRental:'100'}},event={target:{closest:selector=>selector.includes('data-availability-rental')?button:null}};
+ result.onclick(event);assert.deepEqual(opened,[]);
+ form.onsubmit({preventDefault(){}});
+ assert.match(result.innerHTML,/data-availability-rental="100"/);assert.match(result.innerHTML,/Locações que impedem este período \(1\)/);
+ result.onclick(event);assert.deepEqual(opened,[100]);assert.deepEqual(state,before);
+ form.oninput();result.onclick(event);assert.deepEqual(opened,[100]);
+ form.elements.end.value=form.elements.start.value;form.onsubmit({preventDefault(){}});result.onclick(event);assert.deepEqual(opened,[100]);
+ form.elements.end.value='2099-01-10T12:00';form.onsubmit({preventDefault(){}});
+ state.rentals[0].status='Cancelada';const cancelled=structuredClone(state);result.onclick(event);assert.deepEqual(opened,[100]);
+ assert.doesNotMatch(result.innerHTML,/data-availability-rental=/);assert.deepEqual(state,cancelled);
+ state.rentals[0].status='Reservada';state.fleet=[];const removed=structuredClone(state);result.onclick(event);
+ assert.deepEqual(opened,[100]);assert.deepEqual(state,removed);
 });

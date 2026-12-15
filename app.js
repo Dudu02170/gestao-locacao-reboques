@@ -77,12 +77,33 @@ function bindAvailability(values=null){
    fleetFilter?.focus();
   };
  }
- result.onclick=event=>{const button=event.target.closest('button[data-prepare-rental]');if(button&&result.contains(button))prepareAvailableRental(button.dataset.prepareRental);};
+ result.onclick=event=>{
+  const button=event.target.closest('button[data-prepare-rental]');
+  if(button&&result.contains(button)){prepareAvailableRental(button.dataset.prepareRental);return;}
+  const conflict=event.target.closest('button[data-availability-rental]');
+  if(conflict&&result.contains(conflict))showAvailabilityRental(conflict.dataset.availabilityRental);
+ };
  form.oninput=()=>{delete form.dataset.consulted;form.dataset.changed='yes';result.innerHTML='<p class="empty">Período alterado. Consulte novamente.</p>';};
  form.onsubmit=e=>{e.preventDefault();renderAvailability();};
  // Recalcula o que foi consultado, sem copiar resultados ou ações antigos.
  if(values?.consulted)renderAvailability();
  else if(values?.changed)form.oninput();
+}
+function availabilityBlockers(period,fleet,now=new Date()){
+ return state.rentals.filter(r=>Rules.availabilityError({...period,fleet},[r],now));
+}
+function availabilityDate(value){
+ return new Date(value).toLocaleString('pt-BR',{year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'});
+}
+function showAvailabilityRental(id){
+ const form=$('#availabilityForm');
+ if(!form||form.dataset.consulted!=='yes')return;
+ const period={start:form.elements.start.value,end:form.elements.end.value};
+ if(Rules.periodError(period.start,period.end))return;
+ const rental=state.rentals.find(r=>String(r.id)===String(id));
+ if(!rental||!state.fleet.some(f=>String(f.id)===String(rental.fleet))||
+    !availabilityBlockers(period,rental.fleet).includes(rental)){renderAvailability();return;}
+ detail(rental.id);
 }
 function renderAvailability(){
  const form=$('#availabilityForm'),result=$('#availabilityResults');
@@ -99,7 +120,9 @@ function renderAvailability(){
  const visible=availability.filter(item=>(!fleetId||String(item.f.id)===fleetId)&&(!onlyAvailable||!item.reason));
  if(!visible.length){result.innerHTML=summary+'<p class="empty">'+(fleetId?'O reboque selecionado não está disponível neste período. Desmarque Somente disponíveis para ver o motivo.':'Nenhum reboque disponível no período consultado. Desmarque Somente disponíveis para ver os motivos.')+'</p>';return;}
  result.innerHTML=summary+`<div class="tablewrap"><table><thead><tr><th>Reboque</th><th>Disponibilidade</th><th>Detalhe</th><th>Ação</th></tr></thead><tbody>${visible.map(({f,reason})=>{
-  return `<tr><td>${esc(fleetLabel(f))}</td><td>${badge(reason?'Indisponível':'Disponível',reason?'amber':'')}</td><td>${esc(reason||'Sem conflito no período consultado.')}</td><td>${reason?'':`<button type="button" data-prepare-rental="${esc(f.id)}">Preparar reserva</button>`}</td></tr>`;
+  const blockers=reason?availabilityBlockers(period,f.id,now):[];
+  const related=blockers.length?`<details class="availability-conflicts"><summary>Locações que impedem este período (${blockers.length})</summary><ul>${blockers.map(r=>`<li>${esc(r.status)} · ${esc(availabilityDate(r.start))} → ${esc(availabilityDate(r.end))} <button type="button" data-availability-rental="${esc(r.id)}">Abrir locação #${esc(r.id)}</button></li>`).join('')}</ul></details>`:'';
+  return `<tr><td>${esc(fleetLabel(f))}</td><td>${badge(reason?'Indisponível':'Disponível',reason?'amber':'')}</td><td>${esc(reason||'Sem conflito no período consultado.')}${related}</td><td>${reason?'':`<button type="button" data-prepare-rental="${esc(f.id)}">Preparar reserva</button>`}</td></tr>`;
  }).join('')}</tbody></table></div>`;
 }
 function prepareAvailableRental(fleetId){
