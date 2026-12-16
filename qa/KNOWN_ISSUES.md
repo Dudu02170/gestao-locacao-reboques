@@ -176,3 +176,12 @@ Limites: Chrome com cloud em memória, sem Firebase/SDK/regras/autorização/pag
 ### 15/12/2026 — detalhe dos impedimentos de disponibilidade
 
 A consulta passa a relacionar todas as locações que bloqueiam cada unidade conforme Rules, com situação e datas completas. Expandir e abrir/fechar o detalhe preserva registros, filtros e período; ações antigas revalidam o estado em memória. Cobertura: sobreposição múltipla, atraso, bordas, estados não impeditivos, filtros e intervalo inválido. Limite: consulta do estado recebido, sem bloqueio transacional multicliente; Firebase real não é exercitado no sandbox. Publicação em `fix/saldo-legado`, PR #3 para `qa/test-automation`; sem integração automática à main.
+
+
+### 16/12/2026 — cliente nos impedimentos de disponibilidade
+
+Cada impedimento identifica o cliente na própria lista, usando o nome do cadastro atual; se indisponível, usa o nome guardado na locação e, sem ambos, informa Cliente não encontrado. O texto é escapado, inclusive nomes com marcação HTML. Isso permite distinguir as locações antes de abrir seus detalhes, mantendo a regra de identificação da lista de locações registradas.
+
+Aceitação: nome atual prevalece sobre snapshot; reserva sem cadastro usa snapshot; ausência de ambos não quebra consulta; nomes permanecem texto literal; filtros, horários, detalhe do cadastro existente e limites adjacentes continuam funcionando sem novas gravações. Um Node e um Selenium acrescentados; os 27 Node e 55 Selenium anteriores permanecem intactos. Sintaxe aprovada e 28/28 Node locais; resultado integral do Actions deve ser conferido no PR #3. Fixtures fictícias de cadastros ausentes são explícitas e contadas separadamente.
+
+Limites: consulta em memória, Chrome com adaptador cloud isolado; sem Firebase/SDK/autorização ou concorrência reais. Não acrescenta backend Java, serviço, dependência, migração ou contato externo. A identificação é informativa; o fallback não reconstitui um cadastro ausente e não altera o comportamento do modal existente para esse cadastro. Branch fix/saldo-legado → qa/test-automation, PR #3 dependente do #1 ainda aberto, fora da main.

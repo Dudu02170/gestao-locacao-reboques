@@ -92,6 +92,9 @@ function bindAvailability(values=null){
 function availabilityBlockers(period,fleet,now=new Date()){
  return state.rentals.filter(r=>Rules.availabilityError({...period,fleet},[r],now));
 }
+function availabilityClientLabel(r){
+ return state.clients?.find(c=>c.id==r.client)?.name||r.clientSnapshot?.name||'Cliente não encontrado';
+}
 function availabilityDate(value){
  return new Date(value).toLocaleString('pt-BR',{year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'});
 }
@@ -121,7 +124,7 @@ function renderAvailability(){
  if(!visible.length){result.innerHTML=summary+'<p class="empty">'+(fleetId?'O reboque selecionado não está disponível neste período. Desmarque Somente disponíveis para ver o motivo.':'Nenhum reboque disponível no período consultado. Desmarque Somente disponíveis para ver os motivos.')+'</p>';return;}
  result.innerHTML=summary+`<div class="tablewrap"><table><thead><tr><th>Reboque</th><th>Disponibilidade</th><th>Detalhe</th><th>Ação</th></tr></thead><tbody>${visible.map(({f,reason})=>{
   const blockers=reason?availabilityBlockers(period,f.id,now):[];
-  const related=blockers.length?`<details class="availability-conflicts"><summary>Locações que impedem este período (${blockers.length})</summary><ul>${blockers.map(r=>`<li>${esc(r.status)} · ${esc(availabilityDate(r.start))} → ${esc(availabilityDate(r.end))} <button type="button" data-availability-rental="${esc(r.id)}">Abrir locação #${esc(r.id)}</button></li>`).join('')}</ul></details>`:'';
+  const related=blockers.length?`<details class="availability-conflicts"><summary>Locações que impedem este período (${blockers.length})</summary><ul>${blockers.map(r=>`<li>Cliente: ${esc(availabilityClientLabel(r))} · ${esc(r.status)} · ${esc(availabilityDate(r.start))} → ${esc(availabilityDate(r.end))} <button type="button" data-availability-rental="${esc(r.id)}">Abrir locação #${esc(r.id)}</button></li>`).join('')}</ul></details>`:'';
   return `<tr><td>${esc(fleetLabel(f))}</td><td>${badge(reason?'Indisponível':'Disponível',reason?'amber':'')}</td><td>${esc(reason||'Sem conflito no período consultado.')}${related}</td><td>${reason?'':`<button type="button" data-prepare-rental="${esc(f.id)}">Preparar reserva</button>`}</td></tr>`;
  }).join('')}</tbody></table></div>`;
 }

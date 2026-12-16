@@ -995,3 +995,27 @@ scenario('impedimentos incluem todas sobreposicoes excluem bordas e recusam acao
  assert.deepEqual(await visibleAvailabilityIds12(p),[1]);assert.deepEqual(await availabilityState(p),changed);
  assert.equal(changed.saves.length,before.saves.length);assert.deepEqual(changed.saved,before.saved);
 });
+
+scenario('impedimentos identificam clientes atuais historicos e ausentes como texto sem gravar',async p=>{
+ await open(p);await p.click('[data-page="agenda"]');
+ const applied=await p.driver.executeAsyncScript('const done=arguments[arguments.length-1],next=structuredClone(state);next.clients[0].name="Atual <img src=x onerror=alert(1)> & QA";next.rentals[0].clientSnapshot={name:"Nome anterior"};next.rentals.push({...structuredClone(next.rentals[0]),id:104,client:99,clientSnapshot:{name:"Histórico <script>QA</script>"}},{...structuredClone(next.rentals[0]),id:105,client:98,clientSnapshot:null});window.rvCloud.save(next).then(()=>{state=next;render();done("ok")},e=>done(String(e)))');
+ assert.equal(applied,'ok');const before=await availabilityState(p),start='2099-01-10T08:00',end='2099-01-10T12:00';
+ await p.fill('#rentalSearch','Nome anterior');const filters=await rentalFilterValues(p);
+ await p.select('#availabilityFleet','1');await availability(p,start,end);
+ await p.click('#availabilityResults details summary');
+ const labels=await p.driver.executeScript('return [...document.querySelectorAll("#availabilityResults details li")].map(li=>li.textContent)');
+ assert.equal(labels.length,3);
+ assert.ok(labels[0].includes('Cliente: Atual <img src=x onerror=alert(1)> & QA'));
+ assert.ok(!labels[0].includes('Nome anterior'));
+ assert.ok(labels[1].includes('Cliente: Histórico <script>QA</script>'));
+ assert.ok(labels[2].includes('Cliente: Cliente não encontrado'));
+ assert.equal(await p.driver.executeScript('return document.querySelectorAll("#availabilityResults img,#availabilityResults script").length'),0);
+ assert.deepEqual(await availabilityConflictIds(p),[100,104,105]);
+ await p.click('[data-availability-rental="100"]');await p.waitText('#modal','Atual <img src=x onerror=alert(1)> & QA');
+ await p.click('#modal button[aria-label="Fechar"]');
+ assert.deepEqual(await availabilityValues(p),{start,end});assert.deepEqual(await rentalFilterValues(p),filters);
+ await p.click('#availabilityOnlyAvailable');assert.deepEqual(await availabilityConflictIds(p),[]);
+ await p.click('#availabilityOnlyAvailable');assert.deepEqual(await availabilityConflictIds(p),[100,104,105]);
+ await availability(p,'2099-01-10T13:00','2099-01-10T14:00');assert.deepEqual(await availabilityConflictIds(p),[]);
+ assert.deepEqual(await availabilityStatuses(p),['Disponível']);assert.deepEqual(await availabilityState(p),before);
+});

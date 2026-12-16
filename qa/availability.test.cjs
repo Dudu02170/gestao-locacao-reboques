@@ -417,3 +417,22 @@ test('abrir impedimento revalida estado periodo e unidade sem gravar ou aceitar 
  state.rentals[0].status='Reservada';state.fleet=[];const removed=structuredClone(state);result.onclick(event);
  assert.deepEqual(opened,[100]);assert.deepEqual(state,removed);
 });
+
+test('impedimentos identificam cliente atual snapshot e cadastro ausente como texto sem alterar registros',()=>{
+ const source=readFileSync(join(__dirname,'../app.js'),'utf8');
+ const start=source.indexOf('function availabilityBlockers('),end=source.indexOf('function prepareAvailableRental(',start);
+ const state={fleet:[{id:1}],clients:[{id:1,name:'Atual <img src=x onerror="alert(1)"> & QA'}],
+  rentals:[{...reservation,client:'1',clientSnapshot:{name:'Nome anterior'}},
+   {...reservation,id:101,client:99,clientSnapshot:{name:'Histórico <script>QA</script>'}},
+   {...reservation,id:102,client:98}]};
+ const before=structuredClone(state),form={dataset:{},elements:{start:{value:'2099-01-10T08:00'},end:{value:'2099-01-10T12:00'}}},result={innerHTML:''};
+ const esc=vm.runInNewContext(source.slice(0,source.indexOf('\n'))+';esc');
+ const context={state,Rules,esc,badge:String,fleetLabel:()=> 'Unidade QA',$:s=>s==='#availabilityForm'?form:s==='#availabilityResults'?result:null};
+ vm.runInNewContext(source.slice(start,end)+';renderAvailability();',context);
+ assert.match(result.innerHTML,/Cliente: Atual &lt;img src=x onerror=&quot;alert\(1\)&quot;&gt; &amp; QA/);
+ assert.match(result.innerHTML,/Cliente: Histórico &lt;script&gt;QA&lt;\/script&gt;/);
+ assert.match(result.innerHTML,/Cliente: Cliente não encontrado/);
+ assert.doesNotMatch(result.innerHTML,/Nome anterior|<img|<script>/);
+ assert.equal((result.innerHTML.match(/data-availability-rental=/g)||[]).length,3);
+ assert.deepEqual(state,before);
+});
