@@ -1011,7 +1011,8 @@ scenario('impedimentos identificam clientes atuais historicos e ausentes como te
  assert.ok(labels[2].includes('Cliente: Cliente não encontrado'));
  assert.equal(await p.driver.executeScript('return document.querySelectorAll("#availabilityResults img,#availabilityResults script").length'),0);
  assert.deepEqual(await availabilityConflictIds(p),[100,104,105]);
- await p.click('[data-availability-rental="100"]');await p.waitText('#modal','Atual <img src=x onerror=alert(1)> & QA');
+ await p.click('[data-availability-rental="100"]');await p.waitText('#modal','Nome anterior');
+ assert.equal(await p.text('#modal .modalbody h2'),'Nome anterior');
  await p.click('#modal button[aria-label="Fechar"]');
  assert.deepEqual(await availabilityValues(p),{start,end});assert.deepEqual(await rentalFilterValues(p),filters);
  await p.click('#availabilityOnlyAvailable');assert.deepEqual(await availabilityConflictIds(p),[]);
