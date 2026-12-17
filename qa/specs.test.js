@@ -1020,3 +1020,22 @@ scenario('impedimentos identificam clientes atuais historicos e ausentes como te
  await availability(p,'2099-01-10T13:00','2099-01-10T14:00');assert.deepEqual(await availabilityConflictIds(p),[]);
  assert.deepEqual(await availabilityStatuses(p),['Disponível']);assert.deepEqual(await availabilityState(p),before);
 });
+
+
+scenario('cada locacao impeditiva explica sobreposicao ou devolucao atrasada',async p=>{
+ await open(p);await p.click('[data-page="agenda"]');
+ const applied=await p.driver.executeAsyncScript('const done=arguments[arguments.length-1],next=structuredClone(state);next.rentals.push({...structuredClone(next.rentals[0]),id:106,status:"Em locação",start:"2025-01-10T07:00",end:"2025-01-10T13:00"});window.rvCloud.save(next).then(()=>{state=next;render();done("ok")},e=>done(String(e)))');
+ assert.equal(applied,'ok');
+ const before=await availabilityState(p);
+ await p.select('#availabilityFleet','1');
+ await availability(p,'2099-01-10T08:00','2099-01-10T12:00');
+ await p.click('#availabilityResults details summary');
+ const reasons=()=>p.driver.executeScript('return [...document.querySelectorAll("#availabilityResults details li")].map(li=>[li.querySelector("button").dataset.availabilityRental,li.querySelector(".availability-blocker-reason").textContent])');
+ assert.deepEqual(await reasons(),[
+  ['100','Este reboque já está reservado nesse intervalo.'],
+  ['106','Confirme a devolução atrasada antes de reservar este reboque.']
+ ]);
+ await availability(p,'2099-01-10T13:00','2099-01-10T14:00');
+ assert.deepEqual(await reasons(),[['106','Confirme a devolução atrasada antes de reservar este reboque.']]);
+ assert.deepEqual(await availabilityState(p),before);
+});

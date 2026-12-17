@@ -188,3 +188,8 @@ Limites: consulta em memória, Chrome com adaptador cloud isolado; sem Firebase/
 
 
 Validação inicial: Actions 49827676985 confirmou 28/28 Node e 55/56 Selenium. Os 55 cenários anteriores passaram; o novo esperava incorretamente o nome atual também no modal, cujo contrato existente prioriza o snapshot. Corrigida somente essa expectativa recém-adicionada para Nome anterior, com asserção exata no título do corpo do modal. As verificações válidas de nome atual na lista, fallback/escape, filtros, limites e ausência de gravação permanecem. Aplicação e todos os testes anteriores intactos nesta correção de teste; executar novamente a regressão integral. Lista e modal conservam suas prioridades distintas já existentes na lista de locações e no detalhe.
+
+
+### 17/12/2026 — motivo de cada impedimento de disponibilidade
+
+A lista exibe o motivo calculado para cada locação pelo mesmo conjunto de regras da consulta. O cenário Selenium combina uma devolução atrasada e uma sobreposição no mesmo reboque, muda o período para a borda adjacente e verifica que só o atraso permanece. A consulta preserva registros e gravações.
