@@ -1039,3 +1039,27 @@ scenario('cada locacao impeditiva explica sobreposicao ou devolucao atrasada',as
  assert.deepEqual(await reasons(),[['106','Confirme a devolução atrasada antes de reservar este reboque.']]);
  assert.deepEqual(await availabilityState(p),before);
 });
+
+
+scenario('painel ordena devolucoes pela data combinada sem alterar as locacoes',async p=>{
+ await open(p);
+ const prepared=await p.driver.executeAsyncScript(`const done=arguments[arguments.length-1],next=structuredClone(state);
+  const base=next.rentals[0];
+  next.rentals=[
+   {...base,id:2101,start:'2099-02-02T08:00',end:'2099-02-02T11:00',status:'Em locação'},
+   {...base,id:2102,start:'2099-01-27T08:00',end:'2099-01-28T11:00',status:'Em locação'},
+   {...base,id:2103,start:'2099-01-27T08:00',end:'2099-01-28T09:00',status:'Em locação'},
+   {...base,id:2104,start:'2099-01-27T08:00',end:'2099-01-28T08:00',status:'Concluída'}
+  ];
+  window.rvCloud.save(next).then(()=>{state=next;render();done('ok');},error=>done(String(error))); `);
+ assert.equal(prepared,'ok');
+ const before=await availabilityState(p);
+ const ids=()=>p.driver.executeScript(`return [...document.querySelectorAll('#main .split .listrow button')].map(b=>b.getAttribute('onclick'))`);
+ assert.deepEqual(await ids(),['detail(2103)','detail(2102)','detail(2101)']);
+ await p.click('button[onclick="openSummary(\'alugados\')"]');
+ const summary=await p.driver.executeScript(`return [...document.querySelectorAll('#modal .summaryrow button')].map(b=>b.getAttribute('onclick'))`);
+ assert.deepEqual(summary,["summaryDetail(2103,'alugados')","summaryDetail(2102,'alugados')","summaryDetail(2101,'alugados')"]);
+ await p.click('#modal button[aria-label="Fechar"]');
+ assert.deepEqual(await ids(),['detail(2103)','detail(2102)','detail(2101)']);
+ assert.deepEqual(await availabilityState(p),before);
+});

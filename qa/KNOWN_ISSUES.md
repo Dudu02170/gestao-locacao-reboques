@@ -193,3 +193,8 @@ Validação inicial: Actions 49827676985 confirmou 28/28 Node e 55/56 Selenium. 
 ### 17/12/2026 — motivo de cada impedimento de disponibilidade
 
 A lista exibe o motivo calculado para cada locação pelo mesmo conjunto de regras da consulta. O cenário Selenium combina uma devolução atrasada e uma sobreposição no mesmo reboque, muda o período para a borda adjacente e verifica que só o atraso permanece. A consulta preserva registros e gravações.
+
+
+## Prioridade das devoluções na visão geral (18/12/2026)
+
+O painel apresenta as locações em andamento pela devolução combinada mais próxima, seguindo a ordem do detalhamento “Em locação”. Assim, devoluções de datas e horários anteriores aparecem primeiro mesmo quando a reserva entrou depois. A consulta preserva a ordem dos registros armazenados.
