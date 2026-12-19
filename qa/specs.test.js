@@ -1063,3 +1063,33 @@ scenario('painel ordena devolucoes pela data combinada sem alterar as locacoes',
  assert.deepEqual(await ids(),['detail(2103)','detail(2102)','detail(2101)']);
  assert.deepEqual(await availabilityState(p),before);
 });
+
+
+scenario('ordena locacoes pela retirada sem regravar e preserva a ordem apos redesenho',async p=>{
+ await open(p);
+ const prepared=await p.driver.executeAsyncScript(`const done=arguments[arguments.length-1],next=structuredClone(state),base=next.rentals[0];
+  next.rentals=[
+   {...base,id:2201,start:'2099-01-20T08:00',end:'2099-01-20T11:00',status:'Reservada'},
+   {...base,id:2202,start:'2099-01-10T08:00',end:'2099-01-10T11:00',status:'Em locação'},
+   {...base,id:2203,start:'2099-01-20T08:00',end:'2099-01-20T11:00',status:'Reservada'},
+   {...base,id:2204,start:'2099-02-01T08:00',end:'2099-02-01T11:00',status:'Cancelada'}
+  ];
+  window.rvCloud.save(next).then(()=>{state=next;render();done('ok');},error=>done(String(error))); `);
+ assert.equal(prepared,'ok');
+ await p.click('[data-page="agenda"]');
+ const before=await availabilityState(p);
+ assert.deepEqual(await rentalIds(p),[2204,2203,2202,2201]);
+ await p.select('#rentalOrder','asc');
+ assert.deepEqual(await rentalIds(p),[2202,2203,2201,2204]);
+ await p.select('#rentalOrder','desc');
+ assert.deepEqual(await rentalIds(p),[2204,2203,2201,2202]);
+ await p.select('#rentalStatus','Reservada');
+ assert.deepEqual(await rentalIds(p),[2203,2201]);
+ await p.driver.executeScript('render()');
+ assert.equal(await (await p.element('#rentalOrder')).getAttribute('value'),'desc');
+ assert.deepEqual(await rentalIds(p),[2203,2201]);
+ await p.click('#clearRentalFilters');
+ assert.equal(await (await p.element('#rentalOrder')).getAttribute('value'),'');
+ assert.deepEqual(await rentalIds(p),[2204,2203,2202,2201]);
+ assert.deepEqual(await availabilityState(p),before);
+});

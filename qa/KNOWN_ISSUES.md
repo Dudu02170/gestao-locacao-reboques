@@ -198,3 +198,8 @@ A lista exibe o motivo calculado para cada locação pelo mesmo conjunto de regr
 ## Prioridade das devoluções na visão geral (18/12/2026)
 
 O painel apresenta as locações em andamento pela devolução combinada mais próxima, seguindo a ordem do detalhamento “Em locação”. Assim, devoluções de datas e horários anteriores aparecem primeiro mesmo quando a reserva entrou depois. A consulta preserva a ordem dos registros armazenados.
+
+
+## Ordenar locações registradas pela retirada (19/12/2026)
+
+A ordem padrão de registro permanece disponível. As opções por retirada respeitam os filtros, conservam a ordem padrão em empates e deixam datas não interpretáveis no fim. A seleção é preservada ao redesenhar a agenda e volta ao padrão ao limpar filtros. A consulta não grava locações.
