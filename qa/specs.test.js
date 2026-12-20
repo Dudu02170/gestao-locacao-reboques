@@ -1093,3 +1093,30 @@ scenario('ordena locacoes pela retirada sem regravar e preserva a ordem apos red
  assert.deepEqual(await rentalIds(p),[2204,2203,2202,2201]);
  assert.deepEqual(await availabilityState(p),before);
 });
+
+
+scenario('preserva detalhes de impedimentos ainda visiveis ao filtrar e redesenhar disponibilidade',async p=>{
+ await p.open('/?qaAvailability=states');await p.waitText('#cloud-status','Sandbox QA');await p.click('[data-page="agenda"]');
+ const before=await availabilityState(p),start='2099-01-10T08:00',end='2099-01-10T12:00';
+ const expanded=()=>p.driver.executeScript('return [...document.querySelectorAll("#availabilityResults details[open]")].map(d=>d.dataset.availabilityFleet)');
+ await availability(p,start,end);
+ assert.deepEqual(await availabilityConflictIds(p),[100,101]);
+ assert.deepEqual(await expanded(),[]);
+ await p.click('#availabilityResults details[data-availability-fleet="1"] summary');
+ assert.deepEqual(await expanded(),['1']);
+ await p.select('#availabilityFleet','1');
+ assert.deepEqual(await availabilityConflictIds(p),[100]);
+ assert.deepEqual(await expanded(),['1']);
+ await p.driver.executeScript('render()');
+ assert.deepEqual(await availabilityValues(p),{start,end});
+ assert.deepEqual(await expanded(),['1']);
+ await p.click('[data-availability-rental="100"]');
+ await p.waitText('#modal','Cliente QA');
+ await p.click('#modal button[aria-label="Fechar"]');
+ assert.deepEqual(await expanded(),['1']);
+
+ await availability(p,'2099-01-10T09:00','2099-01-10T12:00');
+ assert.deepEqual(await availabilityConflictIds(p),[100]);
+ assert.deepEqual(await expanded(),[]);
+ assert.deepEqual(await availabilityState(p),before);
+});
