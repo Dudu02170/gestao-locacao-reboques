@@ -66,7 +66,7 @@ function renderRentalSummary(rentals){
   `<div><dt>Saldo das não canceladas</dt><dd data-summary-balance>${money(pending)}</dd></div>`;
 }
 function availabilityPanel(){
- return `<section class="card" aria-labelledby="availabilityTitle"><div class="cardhead"><h2 id="availabilityTitle">Disponibilidade por período</h2></div><form id="availabilityForm" novalidate style="padding:16px"><div class="grid2">${field('Retirada desejada','start',today()+'T07:00','datetime-local')}${field('Devolução desejada','end',today()+'T13:00','datetime-local')}</div><p class="hint">Consulte a frota para o intervalo combinado. A consulta não cria uma reserva. Preparar reserva copia unidade e horários para um rascunho; revise a modalidade e informe o valor combinado. A disponibilidade será conferida novamente.</p><button class="primary" type="submit">Consultar disponibilidade</button></form><div style="padding:0 16px 12px"><label for="availabilityFleet">Reboque na disponibilidade</label><select id="availabilityFleet" aria-controls="availabilityResults" aria-describedby="availabilityFilterHelp"><option value="">Todos os reboques</option>${state.fleet.map(f=>`<option value="${esc(f.id)}">${esc(fleetLabel(f))}</option>`).join('')}</select><label><input id="availabilityOnlyAvailable" type="checkbox" aria-controls="availabilityResults" aria-describedby="availabilityFilterHelp" style="width:auto"> Somente disponíveis</label><button id="availabilityClearFilters" type="button" disabled aria-controls="availabilityResults">Limpar filtros da disponibilidade</button><p id="availabilityFilterHelp" class="hint">O resumo considera toda a frota. O filtro muda apenas as linhas exibidas.</p></div><div id="availabilityResults" aria-live="polite"><p class="empty">Informe o período e consulte a frota.</p></div></section>`;
+ return `<section class="card" aria-labelledby="availabilityTitle"><div class="cardhead"><h2 id="availabilityTitle">Disponibilidade por período</h2></div><form id="availabilityForm" novalidate style="padding:16px"><div class="grid2">${field('Retirada desejada','start',today()+'T07:00','datetime-local')}${field('Devolução desejada','end',today()+'T13:00','datetime-local')}</div><div><button type="button" id="availabilityMorning">Usar manhã do dia da agenda</button> <button type="button" id="availabilityAfternoon">Usar tarde do dia da agenda</button></div><p id="availabilityPresetStatus" class="hint" role="status"></p><p class="hint">Consulte a frota para o intervalo combinado. A consulta não cria uma reserva. Preparar reserva copia unidade e horários para um rascunho; revise a modalidade e informe o valor combinado. A disponibilidade será conferida novamente.</p><button class="primary" type="submit">Consultar disponibilidade</button></form><div style="padding:0 16px 12px"><label for="availabilityFleet">Reboque na disponibilidade</label><select id="availabilityFleet" aria-controls="availabilityResults" aria-describedby="availabilityFilterHelp"><option value="">Todos os reboques</option>${state.fleet.map(f=>`<option value="${esc(f.id)}">${esc(fleetLabel(f))}</option>`).join('')}</select><label><input id="availabilityOnlyAvailable" type="checkbox" aria-controls="availabilityResults" aria-describedby="availabilityFilterHelp" style="width:auto"> Somente disponíveis</label><button id="availabilityClearFilters" type="button" disabled aria-controls="availabilityResults">Limpar filtros da disponibilidade</button><p id="availabilityFilterHelp" class="hint">O resumo considera toda a frota. O filtro muda apenas as linhas exibidas.</p></div><div id="availabilityResults" aria-live="polite"><p class="empty">Informe o período e consulte a frota.</p></div></section>`;
 }
 function bindAvailability(values=null){
  const form=$('#availabilityForm'),result=$('#availabilityResults');
@@ -93,8 +93,26 @@ function bindAvailability(values=null){
   const conflict=event.target.closest('button[data-availability-rental]');
   if(conflict&&result.contains(conflict))showAvailabilityRental(conflict.dataset.availabilityRental);
  };
- form.oninput=()=>{delete form.dataset.consulted;form.dataset.changed='yes';result.innerHTML='<p class="empty">Período alterado. Consulte novamente.</p>';};
- form.onsubmit=e=>{e.preventDefault();renderAvailability(new Set());};
+ const presetStatus=$('#availabilityPresetStatus');
+ const clearPresetStatus=()=>{if(presetStatus)presetStatus.textContent='';};
+ form.oninput=()=>{clearPresetStatus();delete form.dataset.consulted;form.dataset.changed='yes';result.innerHTML='<p class="empty">Período alterado. Consulte novamente.</p>';};
+ form.onsubmit=e=>{e.preventDefault();clearPresetStatus();renderAvailability(new Set());};
+ for(const [id,start,end] of [['availabilityMorning','07:00','13:00'],['availabilityAfternoon','13:30','19:30']]){
+  const button=$('#'+id);
+  if(!button)continue;
+  button.onclick=()=>{
+   const day=$('#agendaDate');
+   if(!day.value){
+    presetStatus.textContent='Escolha um dia na agenda antes de preencher os horários.';
+    day.focus();
+    return;
+   }
+   form.elements.start.value=day.value+'T'+start;
+   form.elements.end.value=day.value+'T'+end;
+   form.oninput();
+   presetStatus.textContent='Horários preenchidos. Consulte a disponibilidade para conferir a frota.';
+  };
+ }
  // Recalcula o que foi consultado, sem copiar resultados ou ações antigos.
  if(values?.consulted)renderAvailability(values.openFleetIds);
  else if(values?.changed)form.oninput();

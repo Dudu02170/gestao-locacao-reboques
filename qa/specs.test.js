@@ -1120,3 +1120,29 @@ scenario('preserva detalhes de impedimentos ainda visiveis ao filtrar e redesenh
  assert.deepEqual(await expanded(),[]);
  assert.deepEqual(await availabilityState(p),before);
 });
+
+
+scenario('atalhos usam o dia da agenda para preencher manha e tarde sem reservar',async p=>{
+ await open(p);await p.click('[data-page="agenda"]');const before=await availabilityState(p);
+ await availability(p,'2099-01-10T08:00','2099-01-10T12:00');
+ assert.deepEqual(await availabilityConflictIds(p),[100]);
+ const setDay=day=>p.driver.executeScript(`const input=document.getElementById('agendaDate');input.value=arguments[0];input.dispatchEvent(new Event('change',{bubbles:true}));`,day);
+ await setDay('');
+ await p.click('#availabilityMorning');await p.waitText('#availabilityPresetStatus','Escolha um dia na agenda');
+ assert.equal(await p.driver.executeScript('return document.activeElement.id'),'agendaDate');
+ assert.deepEqual(await availabilityValues(p),{start:'2099-01-10T08:00',end:'2099-01-10T12:00'});
+ assert.deepEqual(await availabilityConflictIds(p),[100]);
+ await setDay('2099-01-10');
+ await p.click('#availabilityAfternoon');
+ assert.deepEqual(await availabilityValues(p),{start:'2099-01-10T13:30',end:'2099-01-10T19:30'});
+ await p.waitText('#availabilityResults','Período alterado. Consulte novamente.');
+ assert.deepEqual(await availabilityStatuses(p),[]);
+ await p.click('#availabilityForm button[type="submit"]');
+ assert.deepEqual(await availabilityStatuses(p),Array(4).fill('Disponível'));
+ await p.click('#availabilityMorning');
+ assert.deepEqual(await availabilityValues(p),{start:'2099-01-10T07:00',end:'2099-01-10T13:00'});
+ assert.deepEqual(await availabilityStatuses(p),[]);
+ await p.click('#availabilityForm button[type="submit"]');
+ assert.deepEqual(await availabilityConflictIds(p),[100]);
+ assert.deepEqual(await availabilityState(p),before);
+});
