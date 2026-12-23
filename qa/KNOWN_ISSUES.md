@@ -203,3 +203,10 @@ O painel apresenta as locações em andamento pela devolução combinada mais pr
 ## Ordenar locações registradas pela retirada (19/12/2026)
 
 A ordem padrão de registro permanece disponível. As opções por retirada respeitam os filtros, conservam a ordem padrão em empates e deixam datas não interpretáveis no fim. A seleção é preservada ao redesenhar a agenda e volta ao padrão ao limpar filtros. A consulta não grava locações.
+
+
+## Usar o dia da agenda na consulta de locações (23/12/2026)
+
+O botão Usar dia da agenda preenche De/Até com o dia selecionado e aplica a interseção inclusiva já existente, mantendo busca, unidade, situação, saldo e ordenação. Sem dia, preserva a consulta anterior e orienta com foco na data da agenda. A disponibilidade por período permanece independente. A seleção é local à tela, sem gravação.
+
+Aceitação: reservas que atravessam o dia e começam nele são incluídas; filtros combinados, redesenho, limpeza, resultado vazio e recuperação da data ausente preservam os registros. Dois cenários Selenium novos usam apenas fixtures existentes e cloud em memória; não validam Firebase real ou o calendário visual nativo. Executar regressão Node e Selenium no Actions/PR #3.

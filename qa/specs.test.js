@@ -1168,3 +1168,48 @@ scenario('ordena locacoes por devolucao mantendo filtros e registros',async p=>{
  await p.click('#clearRentalFilters');assert.deepEqual(await rentalIds(p),[2303,2302,2301]);
  assert.deepEqual(await availabilityState(p),before);
 });
+
+scenario('atalho consulta locacoes que atravessam o dia da agenda mantendo outros criterios',async p=>{
+ await p.open('/?qaRentals=periods');await p.waitText('#cloud-status','Sandbox QA');await p.click('[data-page="agenda"]');
+ const before=await availabilityState(p);
+ await availability(p,'2099-01-20T08:00','2099-01-20T12:00');
+ const availabilityBefore=await p.text('#availabilityResults');
+ await p.fill('#rentalSearch','Cliente QA');await p.select('#rentalOrder','end-desc');
+ await p.driver.executeScript("document.getElementById('agendaDate').value='2099-01-12';document.getElementById('agendaDate').dispatchEvent(new Event('change',{bubbles:true}));");
+ await p.click('#rentalUseAgendaDay');
+ assert.equal(await (await p.element('#rentalFrom')).getAttribute('value'),'2099-01-12');
+ assert.equal(await (await p.element('#rentalUntil')).getAttribute('value'),'2099-01-12');
+ assert.deepEqual(await rentalIds(p),[101,100]);
+ assert.equal(await (await p.element('#rentalSearch')).getAttribute('value'),'Cliente QA');
+ assert.equal(await (await p.element('#rentalOrder')).getAttribute('value'),'end-desc');
+ assert.equal(await p.driver.executeScript('return document.activeElement.id'),'rentalFrom');
+ await p.waitText('#rentalCount','2 de 4 locações');
+ await p.select('#rentalStatus','Reservada');await p.select('#rentalFleet','1');await p.select('#rentalBalance','pendente');
+ await p.click('#rentalUseAgendaDay');assert.deepEqual(await rentalIds(p),[100]);
+ await p.driver.executeScript('render()');assert.deepEqual(await rentalIds(p),[100]);
+ assert.equal(await (await p.element('#rentalStatus')).getAttribute('value'),'Reservada');
+ assert.equal(await (await p.element('#rentalFleet')).getAttribute('value'),'1');
+ assert.equal(await (await p.element('#rentalBalance')).getAttribute('value'),'pendente');
+ assert.equal(await (await p.element('#rentalOrder')).getAttribute('value'),'end-desc');
+ assert.equal(await p.text('#availabilityResults'),availabilityBefore);
+ assert.deepEqual(await availabilityValues(p),{start:'2099-01-20T08:00',end:'2099-01-20T12:00'});
+ await p.click('#clearRentalFilters');assert.deepEqual(await rentalIds(p),[103,102,101,100]);
+ assert.deepEqual(await availabilityState(p),before);
+});
+
+scenario('atalho sem dia preserva consulta anterior e pede correcao sem gravar',async p=>{
+ await open(p);await p.click('[data-page="agenda"]');const before=await availabilityState(p);
+ await p.driver.executeScript("document.getElementById('agendaDate').value='2099-01-10';");
+ await p.click('#rentalUseAgendaDay');assert.deepEqual(await rentalIds(p),[100]);
+ const filters=await rentalFilterValues(p);
+ await p.driver.executeScript("document.getElementById('agendaDate').value='';document.getElementById('agendaDate').dispatchEvent(new Event('change',{bubbles:true}));");
+ await p.click('#rentalUseAgendaDay');await p.waitText('#toast','Escolha um dia na agenda');
+ assert.equal(await p.driver.executeScript('return document.activeElement.id'),'agendaDate');
+ assert.deepEqual(await rentalFilterValues(p),filters);assert.deepEqual(await rentalIds(p),[100]);
+ await p.driver.executeScript("document.getElementById('agendaDate').value='2099-01-11';");
+ await p.click('#rentalUseAgendaDay');assert.deepEqual(await rentalIds(p),[]);
+ await p.waitText('#rentalCount','0 de 1 locações');
+ assert.equal(await (await p.element('#rentalFrom')).getAttribute('value'),'2099-01-11');
+ assert.equal(await (await p.element('#rentalUntil')).getAttribute('value'),'2099-01-11');
+ assert.deepEqual(await availabilityState(p),before);
+});
