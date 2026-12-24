@@ -4,6 +4,9 @@ const {readFileSync}=require('node:fs');
 const {join}=require('node:path');
 const vm=require('node:vm');
 const Rules=vm.runInNewContext(readFileSync(join(__dirname,'../domain.js'),'utf8')+';Rules',{structuredClone});
+const appSource=readFileSync(join(__dirname,'../app.js'),'utf8');
+const clientLabelStart=appSource.indexOf('function availabilityClientLabel(');
+const clientLabelSource=appSource.slice(clientLabelStart,appSource.indexOf('\n}',clientLabelStart)+2);
 const now=new Date('2026-11-29T12:00:00Z');
 const reservation={id:100,fleet:1,status:'Reservada',start:'2099-01-10T07:00',end:'2099-01-10T13:00',price:90,paid:20};
 const period=(start,end,fleet=1)=>({fleet,start:'2099-01-10T'+start,end:'2099-01-10T'+end});
@@ -49,7 +52,7 @@ test('grade do calendario distingue atraso real devolucao futura e borda adjacen
  const source=readFileSync(join(__dirname,'../app.js'),'utf8');
  const start=source.indexOf('function drawSchedule(){'),end=source.indexOf('function clients(){',start);
  assert.ok(start>=0&&end>start,'Render real do calendario localizado');
- const draw=source.slice(start,end);
+ const draw=clientLabelSource+source.slice(start,end);
  class FixedDate extends Date {constructor(...args){super(...(args.length?args:['2026-12-04T12:00:00']));}}
  for(const [finish,status,date,held,busy]of [
   ['2026-12-05T07:00','Em locação','2026-12-06',0,0],
@@ -180,7 +183,7 @@ test('lista filtra unidade pelo identificador exato combina criterios e resumo s
 });
 
 test('painel semanal usa total real da frota e liga reservas a IDs numericos textuais exatos sem mutacao',()=>{
- const source=readFileSync(join(__dirname,'../weekly.js'),'utf8');
+ const source=clientLabelSource+readFileSync(join(__dirname,'../weekly.js'),'utf8');
  const nodes={title:{textContent:''},main:{innerHTML:''}};
  const state={fleet:[{id:1,name:'Unidade 1 QA',half:50},{id:2,name:'Unidade 2 QA',half:60},{id:12,name:'Unidade 12 QA',half:70}],clients:[],rentals:[]};
  let key='';
@@ -434,5 +437,41 @@ test('impedimentos identificam cliente atual snapshot e cadastro ausente como te
  assert.match(result.innerHTML,/Cliente: Cliente não encontrado/);
  assert.doesNotMatch(result.innerHTML,/Nome anterior|<img|<script>/);
  assert.equal((result.innerHTML.match(/data-availability-rental=/g)||[]).length,3);
+ assert.deepEqual(state,before);
+});
+
+test('calendarios painel e resumos toleram cadastro ausente sem alterar locacoes',()=>{
+ const app=readFileSync(join(__dirname,'../app.js'),'utf8');
+ const weekly=readFileSync(join(__dirname,'../weekly.js'),'utf8');
+ const esc=vm.runInNewContext(app.slice(0,app.indexOf('\n'))+';esc');
+ const day=new Date().toLocaleDateString('en-CA');
+ const base={fleet:1,status:'Em locação',start:day+'T07:00',end:day+'T13:00',price:90,paid:20};
+ const state={fleet:[1,2,3].map(id=>({id,name:'Reboque QA '+id,half:90})),clients:[{id:1,name:'Atual <b>QA</b>'}],rentals:[
+  {...base,id:1,client:'1',clientSnapshot:{name:'Anterior'}},
+  {...base,id:2,fleet:2,client:99,clientSnapshot:{name:'Histórico <img src=x>'}},
+  {...base,id:3,fleet:3,client:98}
+ ]};
+ const before=structuredClone(state),nodes={'#title':{},'#main':{},'#schedule':{},'#agendaDate':{value:day}};
+ const context={state,esc,$:s=>nodes[s],today:()=>day,client:id=>state.clients.find(c=>c.id==id),
+  active:r=>r.status==='Reservada'||r.status==='Em locação',clientReady:()=>true,
+  rentalFleetLabel:()=> 'Reboque QA',fleetLabel:()=> 'Reboque QA',badge:String,fmt:String,hour:String,money:String,
+  modal:(title,html)=>{nodes['#modal']={html,setAttribute(){}}}};
+ vm.createContext(context);
+ const start=app.indexOf('function availabilityClientLabel('),end=app.indexOf('\n}',start)+2;
+ vm.runInContext(app.slice(start,end),context);
+ vm.runInContext(weekly.slice(0,weekly.lastIndexOf('render();')),context);
+ const assertNames=html=>{
+  assert.match(html,/Atual &lt;b&gt;QA&lt;\/b&gt;/);
+  assert.match(html,/Histórico &lt;img src=x&gt;/);
+  assert.match(html,/Cliente não encontrado/);
+  assert.doesNotMatch(html,/Anterior|<img|<b>QA/);
+ };
+ context.dashboard();assertNames(nodes['#main'].innerHTML);
+ for(const kind of ['devolucoes','alugados','saldo']){
+  context.openSummary(kind);assertNames(nodes['#modal'].html);
+ }
+ const scheduleStart=app.indexOf('function drawSchedule('),scheduleEnd=app.indexOf('\n',scheduleStart);
+ vm.runInContext(app.slice(scheduleStart,scheduleEnd),context);
+ context.drawSchedule();assertNames(nodes['#schedule'].innerHTML);
  assert.deepEqual(state,before);
 });

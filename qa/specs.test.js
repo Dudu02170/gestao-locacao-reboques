@@ -1213,3 +1213,38 @@ scenario('atalho sem dia preserva consulta anterior e pede correcao sem gravar',
  assert.equal(await (await p.element('#rentalUntil')).getAttribute('value'),'2099-01-11');
  assert.deepEqual(await availabilityState(p),before);
 });
+
+scenario('calendarios e resumos preservam consultas com cliente ausente e escapam nomes',async p=>{
+ await open(p);
+ const ok=await p.driver.executeAsyncScript(`const done=arguments[arguments.length-1],next=structuredClone(state),base=next.rentals[0],day=today();
+ next.clients[0].name='Atual <b>QA</b>';
+ next.fleet=[1,2,3].map(id=>({...next.fleet[0],id,name:'Unidade QA '+id}));
+ next.rentals=[
+ {...base,id:2401,client:'1',fleet:1,clientSnapshot:{name:'Anterior'},status:'Em locação'},
+ {...base,id:2402,client:99,fleet:2,clientSnapshot:{name:'Histórico <img src=x>'},status:'Em locação'},
+ {...base,id:2403,client:98,fleet:3,clientSnapshot:null,status:'Em locação'}
+ ].map(r=>({...r,start:day+'T07:00',end:day+'T13:00'}));
+ window.rvCloud.save(next).then(()=>{state=next;render();done('ok')},e=>done(String(e)));`);
+ assert.equal(ok,'ok');const before=await availabilityState(p);
+ const names=['Atual <b>QA</b>','Histórico <img src=x>','Cliente não encontrado'];
+ assert.deepEqual(await p.driver.executeScript("return [...document.querySelectorAll('.weekgrid .booking strong')].map(e=>e.textContent)"),names);
+ for(const name of names)await p.waitText('#main .split',name);
+ assert.equal(await p.driver.executeScript("return document.querySelectorAll('#main img,#main .booking strong b').length"),0);
+ for(const kind of ['devolucoes','alugados','saldo']){
+  await p.click('button[onclick="openSummary(\''+kind+'\')"]');
+  assert.deepEqual(await p.driver.executeScript("return [...document.querySelectorAll('#modal .summaryrow h3')].map(e=>e.textContent)"),names);
+  assert.equal(await p.driver.executeScript("return document.querySelectorAll('#modal img,#modal .summaryrow h3 b').length"),0);
+  await p.click('#modal button[aria-label="Fechar"]');
+ }
+ await p.click('[data-page="agenda"]');
+ const day=await p.driver.executeScript('return today()');
+ await p.driver.executeScript("document.getElementById('agendaDate').value=arguments[0];document.getElementById('agendaDate').dispatchEvent(new Event('change',{bubbles:true}));",day);
+ for(const name of names)await p.waitText('#schedule',name);
+ assert.equal(await p.driver.executeScript("return document.querySelectorAll('#schedule img,#schedule .slot b').length"),0);
+ await p.click('[data-page="painel"]');await p.click('button[aria-label="Próxima semana"]');
+ assert.equal(await p.driver.executeScript("return document.querySelectorAll('.weekgrid .booking').length"),0);
+ await p.click('button[onclick="moveWeek(0)"]');
+ assert.deepEqual(await p.driver.executeScript("return [...document.querySelectorAll('.weekgrid .booking strong')].map(e=>e.textContent)"),names);
+ assert.deepEqual(await availabilityState(p),before);
+ assert.equal(before.saves.length,1,'somente a preparacao explicita da fixture grava');
+});

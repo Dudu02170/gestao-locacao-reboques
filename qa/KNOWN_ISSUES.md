@@ -210,3 +210,10 @@ A ordem padrão de registro permanece disponível. As opções por retirada resp
 O botão Usar dia da agenda preenche De/Até com o dia selecionado e aplica a interseção inclusiva já existente, mantendo busca, unidade, situação, saldo e ordenação. Sem dia, preserva a consulta anterior e orienta com foco na data da agenda. A disponibilidade por período permanece independente. A seleção é local à tela, sem gravação.
 
 Aceitação: reservas que atravessam o dia e começam nele são incluídas; filtros combinados, redesenho, limpeza, resultado vazio e recuperação da data ausente preservam os registros. Dois cenários Selenium novos usam apenas fixtures existentes e cloud em memória; não validam Firebase real ou o calendário visual nativo. Executar regressão Node e Selenium no Actions/PR #3.
+
+
+## Cliente ausente nos calendários e resumos (24/12/2026)
+
+Reproduzido TypeError no painel semanal quando uma locação referencia cadastro ausente. Calendário diário, semana, devoluções e resumos passam a usar o fallback já existente: cadastro atual, nome guardado na locação, ou Cliente não encontrado. Nomes continuam escapados; consulta não reconstitui nem grava cadastros. O modal de detalhe mantém seu contrato anterior.
+
+Regressão: novo teste Node executa renderizadores reais com DOM mínimo, verifica os três nomes, escape e imutabilidade. Dois testes existentes carregam também a dependência real de identificação, sem mudar suas asserções. Resultado local: 29/29 Node e sintaxe aprovada. Um cenário Selenium novo cobre painel, três resumos, agenda diária e navegação da semana com estado e gravações completos; total previsto 65, a confirmar nos logs do Actions. Fixture e cloud em memória; não exercita Firebase real, concorrência ou serviços externos. Branch fix/saldo-legado, PR #3 para qa/test-automation; fora da main.
