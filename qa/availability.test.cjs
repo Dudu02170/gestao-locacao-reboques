@@ -475,3 +475,23 @@ test('calendarios painel e resumos toleram cadastro ausente sem alterar locacoes
  context.drawSchedule();assertNames(nodes['#schedule'].innerHTML);
  assert.deepEqual(state,before);
 });
+
+test('retirada recusa locacao ou cliente ausentes sem mutar e conserva conferencia existente',()=>{
+ const source=readFileSync(join(__dirname,'../management.js'),'utf8');
+ const start=source.indexOf('function pickup('),end=source.indexOf('\nfunction returnForm(',start);
+ assert.ok(start>=0&&end>start);
+ const run=(r,c,ready=false)=>{
+  const state={rentals:r?[r]:[],clients:c?[c]:[]},before=structuredClone(state),calls=[];
+  const context={rentalById:id=>state.rentals.find(x=>x.id===id),client:id=>state.clients.find(x=>x.id===id),
+   state,clientReady:()=>ready,toast:message=>calls.push(['toast',message]),checkClient:id=>calls.push(['check',id]),
+   rentalForm:(...args)=>calls.push(['reservation',...args])};
+  vm.runInNewContext(source.slice(start,end)+';pickup(100);',context);
+  assert.deepEqual(state,before);return calls;
+ };
+ assert.deepEqual(run(null,null),[['toast','Locação não encontrada. Reabra a lista antes de registrar a retirada.']]);
+ const rental={id:100,client:7,fleet:1,status:'Reservada',start:'2099-01-10T07:00',mode:'manha'};
+ assert.deepEqual(run(rental,null),[['toast','Cliente não encontrado. Revise o vínculo da reserva antes de registrar a retirada.']]);
+ assert.deepEqual(run({...rental,status:'Concluída'},null),[]);
+ assert.deepEqual(run(rental,{id:7}),[['toast','Confira o cadastro e a validade da CNH antes da retirada.'],['check',7]]);
+ assert.deepEqual(run(rental,{id:7},true),[['toast','Identifique o veículo do cliente antes da retirada.'],['reservation',1,'2099-01-10','manha',100]]);
+});

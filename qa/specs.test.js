@@ -1248,3 +1248,48 @@ scenario('calendarios e resumos preservam consultas com cliente ausente e escapa
  assert.deepEqual(await availabilityState(p),before);
  assert.equal(before.saves.length,1,'somente a preparacao explicita da fixture grava');
 });
+
+scenario('retirada sem cliente recusa sem excecao ou gravacao e recupera apos cadastro voltar',async p=>{
+ await open(p);
+ const original=await p.driver.executeScript('return structuredClone(state.clients)');
+ const ok=await p.driver.executeAsyncScript(`const done=arguments[arguments.length-1],next=structuredClone(state);next.clients=[];
+ window.rvCloud.save(next).then(()=>{state=next;render();done('ok')},e=>done(String(e)));`);
+ assert.equal(ok,'ok');await detail(p);
+ const before=await availabilityState(p),shown=await p.text('#modal .modalbody');
+ await p.driver.executeScript('window.__qaPickupErrors=[];window.addEventListener("error",event=>window.__qaPickupErrors.push(event.message));');
+ await p.click('#modal button[onclick="pickup(100)"]');
+ await p.waitText('#toast','Cliente não encontrado. Revise o vínculo da reserva antes de registrar a retirada.');
+ assert.equal(await p.driver.executeScript('return document.querySelectorAll("#modal form").length'),0);
+ assert.equal(await p.text('#modal .modalbody'),shown);
+ assert.deepEqual(await p.driver.executeScript('return window.__qaPickupErrors'),[]);
+ assert.deepEqual(await availabilityState(p),before);
+ assert.equal(await p.driver.executeAsyncScript(`const done=arguments[arguments.length-1],next=structuredClone(state);next.clients=arguments[0];
+ window.rvCloud.save(next).then(()=>{state=next;render();done('ok')},e=>done(String(e)));`,original),'ok');
+ const restored=await availabilityState(p);
+ await p.click('#modal button[onclick="pickup(100)"]');await p.element('#pick');
+ assert.equal(await (await p.element('#pick [name="amount"]')).getAttribute('value'),'70');
+ assert.equal(await p.driver.executeScript('return document.querySelectorAll("#pick input[type=checkbox][required]").length'),3);
+ await p.click('#modal button[aria-label="Fechar"]');
+ assert.deepEqual(await availabilityState(p),restored);
+ assert.equal(restored.saves.length,2,'somente duas preparacoes explicitas de fixture gravam');
+ assert.deepEqual(restored.memory.clients,original);
+ assert.deepEqual(restored.memory.rentals,before.memory.rentals);
+ assert.deepEqual(await p.driver.executeScript('return window.__qaPickupErrors'),[]);
+});
+
+scenario('acao antiga de retirada tolera locacao removida sem recriar ou gravar dados',async p=>{
+ await open(p);await detail(p);const shown=await p.text('#modal .modalbody');
+ assert.equal(await p.driver.executeAsyncScript(`const done=arguments[arguments.length-1],next=structuredClone(state);next.rentals=[];
+ window.rvCloud.save(next).then(()=>{state=next;render();done('ok')},e=>done(String(e)));`),'ok');
+ const before=await availabilityState(p);
+ await p.driver.executeScript('window.__qaPickupErrors=[];window.addEventListener("error",event=>window.__qaPickupErrors.push(event.message));');
+ await p.click('#modal button[onclick="pickup(100)"]');
+ await p.waitText('#toast','Locação não encontrada. Reabra a lista antes de registrar a retirada.');
+ assert.equal(await p.driver.executeScript('return document.querySelectorAll("#modal form").length'),0);
+ assert.equal(await p.text('#modal .modalbody'),shown);
+ assert.deepEqual(await availabilityState(p),before);assert.equal(before.saves.length,1);
+ assert.deepEqual(await p.driver.executeScript('return window.__qaPickupErrors'),[]);
+ await p.click('#modal button[aria-label="Fechar"]');
+ await p.click('button[onclick="openSummary(\'saldo\')"]');await p.waitText('#modal','Nenhuma locação nesta lista.');
+ assert.deepEqual(await availabilityState(p),before);
+});
