@@ -226,3 +226,12 @@ O handler pickup acessava r.client mesmo sem a locação e c.id mesmo sem o clie
 Aceitação: um Node novo do handler real verifica os dois vínculos ausentes, status não reservado, conferência existente e veículo ausente sem mutação. 30/30 Node locais e sintaxe aprovados. Dois Selenium novos (67 previstos com os 65 anteriores intactos) usam fixtures explícitas para ausência de cliente e locação removida após abrir detalhe; conferem ausência de exceções, modal/estado/gravações preservados, checklist ao recuperar cadastro e consulta após fechar o detalhe antigo. Suporte, Rules, demais ações e dependências preservados. Conferir regressão integral e logs no Actions/PR #3.
 
 Limites: Node com adaptadores mínimos e Chrome com cloud em memória; não valida Firebase/SDK, autorização, concorrência ou pagamentos reais. Guardas valem ao abrir a retirada; não oferecem transação multicliente nem reconstituem dados ausentes. Sem backend Java existente, dado/credencial real, migração ou envio externo. Branch fix/saldo-legado para qa/test-automation, dependente do PR #1 aberto; PR #2 independente preservado, fora da main.
+
+
+## QA-REB-002 — Detalhe com locação ausente (26/12/2026)
+
+O detalhe acessava r.client antes da guarda de existência e lançava TypeError em uma ação de lista antiga. A guarda agora ocorre antes de consultar o cliente e informa para atualizar a lista. Não recria registros, abre formulário ou grava dados.
+
+Aceitação: um Selenium novo remove a locação da fixture mantendo a tabela antiga, clica Detalhes e verifica aviso, ausência de erro/modal/gravação; depois restaura explicitamente os dados, redesenha e abre o detalhe com as ações existentes. Estado completo e gravações são comparados. Os 67 cenários anteriores e 30 testes Node ficam intactos; 68 Selenium previstos. Sintaxe aprovada e sonda local reproduziu TypeError antes e recusa sem consultar cliente depois. Conferir Actions/logs no PR #3.
+
+Limites: Chrome com cloud em memória, sem Firebase/SDK/autorização/concorrência ou pagamentos reais. Guarda ao abrir a ação, sem proteção transacional posterior. Sem backend Java, migração ou serviço externo. Branch fix/saldo-legado para qa/test-automation, PR #1 aberto e PR #2 independente preservados; fora da main.

@@ -1293,3 +1293,26 @@ scenario('acao antiga de retirada tolera locacao removida sem recriar ou gravar 
  await p.click('button[onclick="openSummary(\'saldo\')"]');await p.waitText('#modal','Nenhuma locação nesta lista.');
  assert.deepEqual(await availabilityState(p),before);
 });
+
+scenario('detalhe de lista antiga tolera locacao ausente sem gravar e recupera apos atualizar',async p=>{
+ await open(p);await p.click('[data-page="agenda"]');
+ const rentals=await p.driver.executeScript('return structuredClone(state.rentals)');
+ assert.equal(await p.driver.executeAsyncScript(`const done=arguments[arguments.length-1],next=structuredClone(state);next.rentals=[];
+ window.rvCloud.save(next).then(()=>{state=next;done('ok')},e=>done(String(e)));`),'ok');
+ const before=await availabilityState(p);
+ await p.driver.executeScript('window.__qaDetailErrors=[];window.addEventListener("error",e=>window.__qaDetailErrors.push(e.message));');
+ await p.click('#registeredRentals button[onclick="detail(100)"]');
+ await p.waitText('#toast','Locação não encontrada. Atualize a lista antes de abrir os detalhes.');
+ assert.equal(await p.driver.executeScript('return document.getElementById("modal").open'),false);
+ assert.deepEqual(await p.driver.executeScript('return window.__qaDetailErrors'),[]);
+ assert.deepEqual(await availabilityState(p),before);
+ assert.equal(await p.driver.executeAsyncScript(`const done=arguments[arguments.length-1],next=structuredClone(state);next.rentals=arguments[0];
+ window.rvCloud.save(next).then(()=>{state=next;render();done('ok')},e=>done(String(e)));`,rentals),'ok');
+ const restored=await availabilityState(p);
+ await p.click('#registeredRentals button[onclick="detail(100)"]');await p.waitText('#modal','Cliente QA');
+ await p.element('#modal button[onclick="pickup(100)"]');
+ await p.click('#modal button[aria-label="Fechar"]');
+ assert.deepEqual(await availabilityState(p),restored);
+ assert.deepEqual(await p.driver.executeScript('return window.__qaDetailErrors'),[]);
+ assert.equal(restored.saves.length,2,'somente a preparacao explicita e restauracao da fixture gravam');
+});
