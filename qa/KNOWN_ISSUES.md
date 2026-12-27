@@ -235,3 +235,10 @@ O detalhe acessava r.client antes da guarda de existência e lançava TypeError 
 Aceitação: um Selenium novo remove a locação da fixture mantendo a tabela antiga, clica Detalhes e verifica aviso, ausência de erro/modal/gravação; depois restaura explicitamente os dados, redesenha e abre o detalhe com as ações existentes. Estado completo e gravações são comparados. Os 67 cenários anteriores e 30 testes Node ficam intactos; 68 Selenium previstos. Sintaxe aprovada e sonda local reproduziu TypeError antes e recusa sem consultar cliente depois. Conferir Actions/logs no PR #3.
 
 Limites: Chrome com cloud em memória, sem Firebase/SDK/autorização/concorrência ou pagamentos reais. Guarda ao abrir a ação, sem proteção transacional posterior. Sem backend Java, migração ou serviço externo. Branch fix/saldo-legado para qa/test-automation, PR #1 aberto e PR #2 independente preservados; fora da main.
+
+
+## QA-REB-003 — Devolução com locação ausente (27/12/2026)
+
+returnForm acessava status sem conferir a existência da locação, lançando TypeError numa ação de detalhe antigo. Agora recusa com aviso antes do formulário, sem reconstituir registro, alterar saldo ou gravar. Status existente diferente de Em locação mantém a recusa anterior.
+
+Aceitação: um Selenium novo prepara locação ativa, mantém detalhe antigo após removê-la, verifica aviso/ausência de erro e estado completo intacto; restaura explicitamente os dados e abre formulário com adicional zero/checklist existente, sem concluir devolução. Os 68 Selenium e 30 Node anteriores permanecem; 69 Selenium previstos. Sintaxe e reprodução local do erro/recusa aprovadas; conferir Actions/logs no PR #3. Chrome/cloud em memória, sem Firebase/concorrência/pagamento real. Guarda só na abertura, sem proteção transacional posterior. Sem backend Java, migração ou serviço externo. Branch fix/saldo-legado para qa/test-automation, PR #1 aberto e PR #2 independente preservados; fora da main.

@@ -1316,3 +1316,31 @@ scenario('detalhe de lista antiga tolera locacao ausente sem gravar e recupera a
  assert.deepEqual(await p.driver.executeScript('return window.__qaDetailErrors'),[]);
  assert.equal(restored.saves.length,2,'somente a preparacao explicita e restauracao da fixture gravam');
 });
+
+scenario('devolucao em detalhe antigo recusa locacao ausente sem gravar e recupera formulario',async p=>{
+ await open(p);
+ assert.equal(await p.driver.executeAsyncScript(`const done=arguments[arguments.length-1],next=structuredClone(state);next.rentals[0].status='Em locação';
+ window.rvCloud.save(next).then(()=>{state=next;render();done('ok')},e=>done(String(e)));`),'ok');
+ const rentals=await p.driver.executeScript('return structuredClone(state.rentals)');
+ await detail(p);const shown=await p.text('#modal .modalbody');
+ assert.equal(await p.driver.executeAsyncScript(`const done=arguments[arguments.length-1],next=structuredClone(state);next.rentals=[];
+ window.rvCloud.save(next).then(()=>{state=next;render();done('ok')},e=>done(String(e)));`),'ok');
+ const before=await availabilityState(p);
+ await p.driver.executeScript('window.__qaReturnErrors=[];window.addEventListener("error",e=>window.__qaReturnErrors.push(e.message));');
+ await p.click('#modal button[onclick="returnForm(100)"]');
+ await p.waitText('#toast','Locação não encontrada. Reabra a lista antes de registrar a devolução.');
+ assert.equal(await p.driver.executeScript('return document.querySelectorAll("#modal form").length'),0);
+ assert.equal(await p.text('#modal .modalbody'),shown);
+ assert.deepEqual(await availabilityState(p),before);
+ assert.deepEqual(await p.driver.executeScript('return window.__qaReturnErrors'),[]);
+ assert.equal(await p.driver.executeAsyncScript(`const done=arguments[arguments.length-1],next=structuredClone(state);next.rentals=arguments[0];
+ window.rvCloud.save(next).then(()=>{state=next;render();done('ok')},e=>done(String(e)));`,rentals),'ok');
+ const restored=await availabilityState(p);
+ await p.click('#modal button[onclick="returnForm(100)"]');await p.element('#ret');
+ assert.equal(await (await p.element('#ret [name="extra"]')).getAttribute('value'),'0');
+ assert.equal(await p.driver.executeScript('return document.querySelectorAll("#ret input[type=checkbox][required]").length'),1);
+ await p.click('#modal button[aria-label="Fechar"]');
+ assert.deepEqual(await availabilityState(p),restored);
+ assert.deepEqual(await p.driver.executeScript('return window.__qaReturnErrors'),[]);
+ assert.equal(restored.saves.length,3,'somente preparacoes explicitas da fixture gravam');
+});
