@@ -242,3 +242,12 @@ Limites: Chrome com cloud em memória, sem Firebase/SDK/autorização/concorrên
 returnForm acessava status sem conferir a existência da locação, lançando TypeError numa ação de detalhe antigo. Agora recusa com aviso antes do formulário, sem reconstituir registro, alterar saldo ou gravar. Status existente diferente de Em locação mantém a recusa anterior.
 
 Aceitação: um Selenium novo prepara locação ativa, mantém detalhe antigo após removê-la, verifica aviso/ausência de erro e estado completo intacto; restaura explicitamente os dados e abre formulário com adicional zero/checklist existente, sem concluir devolução. Os 68 Selenium e 30 Node anteriores permanecem; 69 Selenium previstos. Sintaxe e reprodução local do erro/recusa aprovadas; conferir Actions/logs no PR #3. Chrome/cloud em memória, sem Firebase/concorrência/pagamento real. Guarda só na abertura, sem proteção transacional posterior. Sem backend Java, migração ou serviço externo. Branch fix/saldo-legado para qa/test-automation, PR #1 aberto e PR #2 independente preservados; fora da main.
+
+
+## QA-REB-004 — Cancelamento com locação ausente (28/12/2026)
+
+cancelRental acessava status antes de conferir a existência do registro, lançando TypeError numa ação de detalhe antigo. A guarda agora informa para reabrir a lista antes de cancelar. Não recria a locação, abre formulário ou grava; status existente diferente de Reservada mantém a recusa anterior.
+
+Aceitação: um Selenium novo remove explicitamente a locação após abrir o detalhe, verifica aviso, ausência de exceção/formulário e estado/gravações preservados; restaura a fixture e confirma que saldo recebido continua exigindo estorno antes do cancelamento. Os 69 Selenium e 30 Node anteriores ficam intactos; 70 Selenium previstos. Sintaxe e reprodução isolada antes/depois; conferir Actions e logs no PR #3.
+
+Limites: Chrome com cloud em memória; sem Firebase/SDK/autorização/concorrência ou pagamento real. Guarda apenas ao abrir o cancelamento, sem proteção transacional posterior. Sem backend Java compatível, dado real, migração, dependência ou serviço externo. Branch fix/saldo-legado para qa/test-automation, dependente do PR #1 aberto; PR #2 independente preservado; fora da main.

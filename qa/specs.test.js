@@ -1344,3 +1344,31 @@ scenario('devolucao em detalhe antigo recusa locacao ausente sem gravar e recupe
  assert.deepEqual(await p.driver.executeScript('return window.__qaReturnErrors'),[]);
  assert.equal(restored.saves.length,3,'somente preparacoes explicitas da fixture gravam');
 });
+
+scenario('cancelamento em detalhe antigo recusa locacao ausente e preserva exigencia de estorno ao recuperar',async p=>{
+ await open(p);const rentals=await p.driver.executeScript('return structuredClone(state.rentals)');
+ await detail(p);const shown=await p.text('#modal .modalbody');
+ assert.equal(await p.driver.executeAsyncScript(`const done=arguments[arguments.length-1],next=structuredClone(state);next.rentals=[];
+ window.rvCloud.save(next).then(()=>{state=next;render();done('ok')},e=>done(String(e)));`),'ok');
+ const before=await availabilityState(p);
+ await p.driver.executeScript('window.__qaCancelErrors=[];window.addEventListener("error",e=>window.__qaCancelErrors.push(e.message));');
+ await p.click('#modal button[onclick="cancelRental(100)"]');
+ await p.waitText('#toast','Locação não encontrada. Reabra a lista antes de cancelar a reserva.');
+ assert.equal(await p.driver.executeScript('return document.querySelectorAll("#modal form").length'),0);
+ assert.equal(await p.text('#modal .modalbody'),shown);
+ assert.deepEqual(await availabilityState(p),before);
+ assert.deepEqual(await p.driver.executeScript('return window.__qaCancelErrors'),[]);
+ assert.equal(await p.driver.executeAsyncScript(`const done=arguments[arguments.length-1],next=structuredClone(state);next.rentals=arguments[0];
+ window.rvCloud.save(next).then(()=>{state=next;render();done('ok')},e=>done(String(e)));`,rentals),'ok');
+ const restored=await availabilityState(p);
+ await p.click('#modal button[onclick="cancelRental(100)"]');
+ await p.waitText('#modal','Reserva com pagamento');
+ await p.waitText('#modal','Registre a devolução desse valor antes de cancelar');
+ assert.equal(await p.driver.executeScript('return document.querySelectorAll("#cancelForm").length'),0);
+ await p.element('#modal button[onclick="payment(100,true)"]');
+ await p.click('#modal button[aria-label="Fechar"]');
+ assert.deepEqual(await availabilityState(p),restored);
+ assert.deepEqual(restored.memory.rentals,rentals);
+ assert.equal(restored.saves.length,2,'somente remocao e restauracao explicitas da fixture gravam');
+ assert.deepEqual(await p.driver.executeScript('return window.__qaCancelErrors'),[]);
+});
