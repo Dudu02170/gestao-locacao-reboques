@@ -251,3 +251,12 @@ cancelRental acessava status antes de conferir a existência do registro, lança
 Aceitação: um Selenium novo remove explicitamente a locação após abrir o detalhe, verifica aviso, ausência de exceção/formulário e estado/gravações preservados; restaura a fixture e confirma que saldo recebido continua exigindo estorno antes do cancelamento. Os 69 Selenium e 30 Node anteriores ficam intactos; 70 Selenium previstos. Sintaxe e reprodução isolada antes/depois; conferir Actions e logs no PR #3.
 
 Limites: Chrome com cloud em memória; sem Firebase/SDK/autorização/concorrência ou pagamento real. Guarda apenas ao abrir o cancelamento, sem proteção transacional posterior. Sem backend Java compatível, dado real, migração, dependência ou serviço externo. Branch fix/saldo-legado para qa/test-automation, dependente do PR #1 aberto; PR #2 independente preservado; fora da main.
+
+
+## Filtrar locações pela modalidade registrada — 29/12/2026
+
+A consulta oferece manhã, tarde, integral e Outra ou não informada. Filtra r.mode sem inferir modalidade por datas/horas, converter ou regravar valores legados. Combina busca, reboque, situação, saldo, período e ordenação; resumo considera somente o recorte. Valor é preservado nos redesenhos, inclusive após pagamento; Limpar filtros e sair/voltar da agenda retornam a Todas.
+
+Aceitação: dois Selenium novos, 72 previstos com os 70 anteriores intactos, cobrem modalidades conhecidas/legada/ausente, resumo/ordem/interseção, intervalo inválido/recuperação, limpeza/foco/redesenho/navegação e ausência de gravações por consulta. Pagamento rejeitado mantém seleção/dados e confirmado reaplica a modalidade com saldo exato, uma gravação e outros registros intactos. Um Node novo executa o render real com DOM mínimo, levando o total previsto a 31 com os 30 anteriores preservados; confere modos/tipos legados, interseção e imutabilidade. Conferir regressão integral/logs no Actions/PR #3.
+
+Limites: Chrome e cloud em memória, sem Firebase/SDK/autorização/concorrência/pagamentos reais ou backend Java existente. Sem migração, dado real, dependência ou serviço novo. Branch fix/saldo-legado para qa/test-automation, dependente do PR #1 aberto; PR #2 independente preservado; fora da main.

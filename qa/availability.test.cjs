@@ -495,3 +495,31 @@ test('retirada recusa locacao ou cliente ausentes sem mutar e conserva conferenc
  assert.deepEqual(run(rental,{id:7}),[['toast','Confira o cadastro e a validade da CNH antes da retirada.'],['check',7]]);
  assert.deepEqual(run(rental,{id:7},true),[['toast','Identifique o veículo do cliente antes da retirada.'],['reservation',1,'2099-01-10','manha',100]]);
 });
+
+test('modalidade registrada filtra conhecidos legados e ausentes sem inferir horario ou mutar',()=>{
+ const source=readFileSync(join(__dirname,'../app.js'),'utf8');
+ const start=source.indexOf('function renderRegisteredRentals('),end=source.indexOf('function availabilityPanel(',start);
+ const esc=vm.runInNewContext(source.slice(0,source.indexOf('\n'))+';esc');
+ const modes=['manha','tarde','integral','Antigo QA',null,{legado:'QA'}];
+ const state={clients:[{id:1,name:'Cliente QA'}],rentals:modes.map((mode,i)=>({...reservation,id:100+i,client:1,mode}))};
+ state.rentals.push({...reservation,id:106,client:1});
+ const before=structuredClone(state),nodes={};
+ for(const id of ['rentalSearch','rentalStatus','rentalFleet','rentalMode','rentalBalance','rentalFrom','rentalUntil','rentalOrder'])nodes['#'+id]={value:''};
+ nodes['#rentalPeriodError']={};nodes['#rentalCount']={};nodes['#registeredRentals']={innerHTML:''};
+ nodes['#rentalSummary']={hidden:false,innerHTML:'',replaceChildren(){this.innerHTML='';}};
+ const context={state,Rules,esc,$:selector=>nodes[selector],client:id=>state.clients.find(c=>c.id===id),
+  rentalFleetLabel:()=> 'Unidade QA',fmt:String,badge:String,money:String};
+ vm.createContext(context);vm.runInContext(source.slice(start,end),context);
+ const check=ids=>{
+  context.renderRegisteredRentals();
+  assert.deepEqual(Array.from(nodes['#registeredRentals'].innerHTML.matchAll(/data-rental-id="(\d+)"/g),m=>Number(m[1])),ids);
+  assert.deepEqual(state,before);
+ };
+ check([106,105,104,103,102,101,100]);
+ for(const [mode,id]of [['manha',100],['tarde',101],['integral',102]]){nodes['#rentalMode'].value=mode;check([id]);}
+ nodes['#rentalMode'].value='outros';check([106,105,104,103]);
+ nodes['#rentalFleet'].value='2';check([]);
+ nodes['#rentalFleet'].value='1';nodes['#rentalSearch'].value='CLIENTE QA';check([106,105,104,103]);
+ nodes['#rentalFrom'].value='2099-01-10';nodes['#rentalUntil'].value='2099-01-10';check([106,105,104,103]);
+ nodes['#rentalFrom'].value='2099-01-12';check([]);assert.equal(nodes['#rentalSummary'].hidden,true);
+});

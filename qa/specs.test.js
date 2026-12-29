@@ -1372,3 +1372,62 @@ scenario('cancelamento em detalhe antigo recusa locacao ausente e preserva exige
  assert.equal(restored.saves.length,2,'somente remocao e restauracao explicitas da fixture gravam');
  assert.deepEqual(await p.driver.executeScript('return window.__qaCancelErrors'),[]);
 });
+
+async function rentalModeFixture29(p){
+ await openRentalPeriods(p);
+ assert.equal(await p.driver.executeAsyncScript(`const done=arguments[arguments.length-1],next=structuredClone(state);
+ const modes=['manha','tarde','integral','Antigo QA'];next.rentals.forEach((r,index)=>r.mode=modes[index]);
+ const absent={...next.rentals[0],id:104,start:'2099-02-01T07:00',end:'2099-02-01T13:00'};delete absent.mode;next.rentals.push(absent);
+ window.rvCloud.save(next).then(()=>{state=next;render();done('ok')},e=>done(String(e)));`),'ok');
+}
+scenario('modalidade combina consulta resumo legado e limpeza sem inferir ou gravar',async p=>{
+ await rentalModeFixture29(p);const before=await availabilityState(p);
+ assert.deepEqual(await rentalIds(p),[104,103,102,101,100]);
+ for(const [mode,ids,counts,balance]of [
+  ['manha',[100],[1,0,0,0],'R$70,00'],['tarde',[101],[0,1,0,0],'R$70,00'],
+  ['integral',[102],[0,0,1,0],'R$70,00'],['outros',[104,103],[1,0,0,1],'R$70,00']
+ ]){
+  await p.select('#rentalMode',mode);assert.deepEqual(await rentalIds(p),ids);
+  assert.deepEqual(await rentalSummary(p),{hidden:false,counts,balance});
+ }
+ await p.select('#rentalOrder','asc');assert.deepEqual(await rentalIds(p),[103,104]);
+ await p.fill('#rentalSearch','CLIENTE QA');await p.select('#rentalFleet','1');
+ await p.select('#rentalStatus','Reservada');await p.select('#rentalBalance','pendente');
+ await rentalPeriod(p,'2099-02-01','2099-02-01');assert.deepEqual(await rentalIds(p),[104]);
+ await p.waitText('#rentalCount','1 de 5 locações');
+ await rentalPeriod(p,'2099-02-02','2099-02-01');assert.deepEqual(await rentalIds(p),[]);
+ assert.deepEqual(await rentalSummary(p),{hidden:true,counts:[],balance:null});
+ await rentalPeriod(p,'2099-02-01','2099-02-01');assert.deepEqual(await rentalIds(p),[104]);
+ await p.click('#clearRentalFilters');assert.deepEqual(await rentalIds(p),[104,103,102,101,100]);
+ assert.equal(await (await p.element('#rentalMode')).getAttribute('value'),'');
+ assert.equal(await p.driver.executeScript('return document.activeElement.id'),'rentalSearch');
+ assert.deepEqual(await rentalSummary(p),{hidden:false,counts:[2,1,1,1],balance:'R$280,00'});
+ await p.select('#rentalMode','integral');await p.driver.executeScript('render()');
+ assert.equal(await (await p.element('#rentalMode')).getAttribute('value'),'integral');
+ assert.deepEqual(await rentalIds(p),[102]);
+ await p.click('[data-page="painel"]');await p.click('[data-page="agenda"]');
+ assert.equal(await (await p.element('#rentalMode')).getAttribute('value'),'');
+ assert.deepEqual(await availabilityState(p),before);
+});
+scenario('modalidade permanece apos pagamento rejeitado e confirmado com saldo recalculado',async p=>{
+ await rentalModeFixture29(p);
+ await p.select('#rentalMode','manha');await p.select('#rentalStatus','Reservada');
+ await p.select('#rentalFleet','1');await p.select('#rentalBalance','pendente');await p.select('#rentalOrder','end-desc');
+ await p.fill('#rentalSearch','FAZENDINHA 01');await rentalPeriod(p,'2099-01-12','2099-01-12');
+ const filters=()=>p.driver.executeScript('return Object.fromEntries(["rentalSearch","rentalFleet","rentalStatus","rentalMode","rentalBalance","rentalFrom","rentalUntil","rentalOrder"].map(id=>[id,document.getElementById(id).value]))');
+ const before=await availabilityState(p),selection=await filters();
+ assert.deepEqual(await rentalIds(p),[100]);
+ await p.click('#registeredRentals button');await p.click('button[onclick="payment(100)"]');await p.fill('#pay [name="amount"]','30.15');
+ await p.driver.executeScript('window.__qaFailNext=true');await p.click('#pay button.primary');
+ await p.waitText('#formError','Falha simulada de persistência');
+ assert.deepEqual(await availabilityState(p),before);assert.deepEqual(await filters(),selection);
+ await p.click('#pay button.primary');await p.waitText('#modal','Pagamento');await p.waitText('#toast','Pagamento registrado.');
+ const after=await availabilityState(p);
+ assert.deepEqual(await filters(),selection);assert.deepEqual(await rentalIds(p),[100]);
+ assert.deepEqual(await rentalSummary(p),{hidden:false,counts:[1,0,0,0],balance:'R$39,85'});
+ assert.equal(after.saves.length,before.saves.length+1);
+ assert.equal(after.memory.rentals.find(r=>r.id===100).paid,50.15);
+ assert.equal(after.memory.rentals.find(r=>r.id===100).mode,'manha');
+ assert.deepEqual(after.memory.rentals.filter(r=>r.id!==100),before.memory.rentals.filter(r=>r.id!==100));
+ assert.deepEqual(after.memory.clients,before.memory.clients);assert.deepEqual(after.memory.fleet,before.memory.fleet);
+});

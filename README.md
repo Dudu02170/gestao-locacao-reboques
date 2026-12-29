@@ -85,3 +85,6 @@ Em **Disponibilidade por período**, **Limpar filtros da disponibilidade** retor
 ### Impedimentos na consulta de disponibilidade
 
 Cada unidade indisponível permite expandir as locações que impedem o período, com situação, retirada/devolução (incluindo ano) e acesso ao detalhe existente. A relação segue as mesmas regras de sobreposição e atraso da consulta. Abrir o detalhe revalida o impedimento; consultar e abrir/fechar não grava dados.
+
+
+Em **Locações registradas**, o filtro **Modalidade** consulta manhã, tarde, integral ou outra/não informada a partir do valor registrado, sem inferir pelos horários. Combina os demais filtros e o resumo; permanece ao redesenhar após pagamento. Limpar filtros ou sair/voltar da agenda restaura Todas as modalidades. Consultar não altera reservas nem valores.
