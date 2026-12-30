@@ -1431,3 +1431,30 @@ scenario('modalidade permanece apos pagamento rejeitado e confirmado com saldo r
  assert.deepEqual(after.memory.rentals.filter(r=>r.id!==100),before.memory.rentals.filter(r=>r.id!==100));
  assert.deepEqual(after.memory.clients,before.memory.clients);assert.deepEqual(after.memory.fleet,before.memory.fleet);
 });
+
+scenario('pagamento e estorno de detalhe antigo avisam locacao ausente e recuperam sem gravar',async p=>{
+ await open(p);await detail(p);
+ const rentals=await p.driver.executeScript('return structuredClone(state.rentals)'),shown=await p.text('#modal .modalbody');
+ assert.equal(await p.driver.executeAsyncScript(`const done=arguments[arguments.length-1],next=structuredClone(state);next.rentals=[];
+ window.rvCloud.save(next).then(()=>{state=next;render();done('ok')},e=>done(String(e)));`),'ok');
+ const before=await availabilityState(p);
+ for(const selector of ['payment(100)','payment(100,true)']){
+  await p.click('#modal button[onclick="'+selector+'"]');
+  await p.waitText('#toast','Locação não encontrada. Reabra a lista antes de registrar pagamento ou estorno.');
+  assert.equal(await p.driver.executeScript('return document.querySelectorAll("#pay").length'),0);
+  assert.equal(await p.text('#modal .modalbody'),shown);
+  assert.deepEqual(await availabilityState(p),before);
+ }
+ assert.equal(await p.driver.executeAsyncScript(`const done=arguments[arguments.length-1],next=structuredClone(state);next.rentals=arguments[0];
+ window.rvCloud.save(next).then(()=>{state=next;render();done('ok')},e=>done(String(e)));`,rentals),'ok');
+ const restored=await availabilityState(p);
+ await p.click('#modal button[onclick="payment(100)"]');await p.element('#pay');
+ assert.equal(await (await p.element('#pay [name="amount"]')).getAttribute('value'),'70');
+ await p.click('#modal button[aria-label="Fechar"]');
+ await p.driver.executeScript('detail(100)');
+ await p.click('#modal button[onclick="payment(100,true)"]');await p.element('#pay');
+ assert.equal(await (await p.element('#pay [name="amount"]')).getAttribute('value'),'20');
+ await p.click('#modal button[aria-label="Fechar"]');
+ assert.deepEqual(await availabilityState(p),restored);
+ assert.equal(restored.saves.length,before.saves.length+1);
+});
