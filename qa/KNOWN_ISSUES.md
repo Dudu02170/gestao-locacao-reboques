@@ -265,3 +265,12 @@ Limites: Chrome e cloud em memória, sem Firebase/SDK/autorização/concorrênci
 ## 30/12/2026 — Pagamento/estorno com locação ausente
 
 A ação de detalhe antigo retornava silenciosamente quando a locação não existia. Agora informa para reabrir a lista antes de pagar/estornar, sem abrir formulário, recriar ou gravar. Um Selenium novo confere ambos os caminhos e recuperação após restauração explícita da fixture com valores anteriores preservados. Os 72 Selenium e 31 Node anteriores permanecem; 73 Selenium previstos. Sintaxe e sonda do handler real com adaptadores mínimos aprovadas; conferir Actions/logs. Chrome/cloud em memória, sem Firebase/pagamento/concorrência reais, backend Java, dependência ou migração. Guarda somente na abertura, sem transação posterior. Branch fix/saldo-legado, PR #3 para qa/test-automation depende do #1 aberto; PR #2 independente preservado; fora da main.
+
+
+## 31/12/2026 — Arquivamento com veículo ou cliente ausente
+
+archiveVehicle lia v.archived sem conferir o resultado da busca; cadastro antigo com veículo removido ou cliente ausente lançava TypeError. A guarda avisa para reabrir o cadastro antes de arquivar/reativar. Não abre formulário, recria veículo ou grava dados. Veículo existente mantém o fluxo anterior.
+
+Aceitação: um Selenium novo remove explicitamente veículo e depois cliente após abrir o cadastro, verifica aviso, ausência de exceção/formulário e estado/gravações completos intactos. Restaura a fixture e confirma arquivamento/reativação com uma gravação por ação, auditoria e histórico de locações/frota preservados. Os 73 Selenium e 31 Node anteriores ficam intactos; 74 Selenium previstos. Sonda real antes/depois e sintaxe; conferir Actions/logs no PR #3.
+
+Limites: guarda na abertura, sem proteção transacional contra alterações posteriores. Chrome com cloud em memória e fixtures fictícias, sem Firebase/SDK/autorização/concorrência ou integração de pagamentos reais. Sem backend Java, migração, serviço/dependência nova ou envio externo. Branch fix/saldo-legado para qa/test-automation, dependente do PR #1 aberto; PR #2 independente preservado; fora da main.

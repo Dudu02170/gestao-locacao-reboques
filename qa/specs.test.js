@@ -1458,3 +1458,41 @@ scenario('pagamento e estorno de detalhe antigo avisam locacao ausente e recuper
  assert.deepEqual(await availabilityState(p),restored);
  assert.equal(restored.saves.length,before.saves.length+1);
 });
+
+
+scenario('arquivar veiculo de cadastro antigo recusa vinculos ausentes e recupera sem alterar historico',async p=>{
+ await open(p);await p.click('[data-page="clientes"]');await p.click('button[onclick="clientDetail(1)"]');
+ const shown=await p.text('#modal .modalbody'),clients=await p.driver.executeScript('return structuredClone(state.clients)');
+ await p.driver.executeScript('window.__qaArchiveErrors31=[];window.addEventListener("error",e=>window.__qaArchiveErrors31.push(e.message));');
+ const replaceClients=async value=>{
+  assert.equal(await p.driver.executeAsyncScript(
+   'const done=arguments[arguments.length-1],next=structuredClone(state);next.clients=arguments[0];window.rvCloud.save(next).then(()=>{state=next;render();done("ok")},e=>done(String(e)));',value),'ok');
+ };
+ for(const next of [clients.map(c=>c.id===1?{...c,vehicles:[]}:c),[]]){
+  await replaceClients(next);const before=await availabilityState(p);
+  await p.click('#modal button[onclick="archiveVehicle(1,10)"]');
+  await p.waitText('#toast','Veículo não encontrado. Reabra o cadastro do cliente antes de arquivar ou reativar.');
+  assert.equal(await p.driver.executeScript('return document.querySelectorAll("#archiveVehicle").length'),0);
+  assert.equal(await p.text('#modal .modalbody'),shown);
+  assert.deepEqual(await p.driver.executeScript('return window.__qaArchiveErrors31'),[]);
+  assert.deepEqual(await availabilityState(p),before);
+ }
+ await replaceClients(clients);let before=await availabilityState(p);
+ for(const [archived,title] of [[true,'Arquivar veículo'],[false,'Reativar veículo']]){
+  await p.click('#modal button[onclick="archiveVehicle(1,10)"]');await p.waitText('#modal .modalhead h2',title);
+  await p.click('#archiveVehicle button.primary');
+  await p.driver.wait(()=>p.driver.executeScript('return !document.querySelector("#archiveVehicle")'),5000);
+  const after=await availabilityState(p),target=after.memory.clients.find(c=>c.id===1);
+  assert.equal(after.saves.length,before.saves.length+1);
+  assert.deepEqual(after.saved,after.memory);
+  assert.deepEqual(after.memory.rentals,before.memory.rentals);
+  assert.deepEqual(after.memory.fleet,before.memory.fleet);
+  assert.deepEqual(target,{...before.memory.clients.find(c=>c.id===1),
+   vehicles:before.memory.clients.find(c=>c.id===1).vehicles.map(v=>v.id===10?{...v,archived}:v),
+   updatedAt:target.updatedAt,updatedBy:{uid:'qa',email:'qa@example.test'}});
+  assert.ok(Number.isFinite(Date.parse(target.updatedAt)));
+  assert.deepEqual(after.memory.clients.filter(c=>c.id!==1),before.memory.clients.filter(c=>c.id!==1));
+  assert.deepEqual(await p.driver.executeScript('return window.__qaArchiveErrors31'),[]);
+  before=after;
+ }
+});
