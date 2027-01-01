@@ -274,3 +274,12 @@ archiveVehicle lia v.archived sem conferir o resultado da busca; cadastro antigo
 Aceitação: um Selenium novo remove explicitamente veículo e depois cliente após abrir o cadastro, verifica aviso, ausência de exceção/formulário e estado/gravações completos intactos. Restaura a fixture e confirma arquivamento/reativação com uma gravação por ação, auditoria e histórico de locações/frota preservados. Os 73 Selenium e 31 Node anteriores ficam intactos; 74 Selenium previstos. Sonda real antes/depois e sintaxe; conferir Actions/logs no PR #3.
 
 Limites: guarda na abertura, sem proteção transacional contra alterações posteriores. Chrome com cloud em memória e fixtures fictícias, sem Firebase/SDK/autorização/concorrência ou integração de pagamentos reais. Sem backend Java, migração, serviço/dependência nova ou envio externo. Branch fix/saldo-legado para qa/test-automation, dependente do PR #1 aberto; PR #2 independente preservado; fora da main.
+
+
+## 01/01/2027 — Formulário com cliente ou veículo ausente
+
+vehicleForm acessava c.name quando o cliente não existia e abria edição vazia para veículo removido (fallback para objeto vazio). Agora avisa para reabrir a lista/cadastro antes de cadastrar/editar. Não abre formulário, recria registros ou grava. Cadastro novo com cliente existente e edição existente mantêm fluxo anterior.
+
+Aceitação: um Selenium novo remove explicitamente veículo e cliente após abrir cadastro, confere três recusas, ausência de erro/formulário e estado/escritas completos intactos; restaura a fixture e reabre edição com placa/modelo originais, sem gravar. Os 74 Selenium e 31 Node anteriores preservados; 75 Selenium previstos. Conferir Actions/logs no PR #3.
+
+Guarda apenas na abertura, sem proteção transacional posterior. Chrome/cloud em memória, sem Firebase/SDK/autorização/concorrência ou pagamento reais, backend Java, migração, dependência ou envio externo. Branch fix/saldo-legado para qa/test-automation, dependente do #1 aberto; PR #2 independente preservado; fora da main.

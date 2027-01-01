@@ -1496,3 +1496,30 @@ scenario('arquivar veiculo de cadastro antigo recusa vinculos ausentes e recuper
   before=after;
  }
 });
+
+scenario('formulario de veiculo recusa cliente ou veiculo ausente e recupera sem recriar dados',async p=>{
+ await open(p);await p.click('[data-page="clientes"]');await p.click('button[onclick="clientDetail(1)"]');
+ const shown=await p.text('#modal .modalbody'),clients=await p.driver.executeScript('return structuredClone(state.clients)');
+ const replace=async value=>assert.equal(await p.driver.executeAsyncScript('const done=arguments[arguments.length-1],next=structuredClone(state);next.clients=arguments[0];window.rvCloud.save(next).then(()=>{state=next;render();done("ok")},e=>done(String(e)));',value),'ok');
+ await p.driver.executeScript('window.__qaVehicleErrors01=[];window.addEventListener("error",e=>window.__qaVehicleErrors01.push(e.message));');
+ for(const [values,actions,message] of [
+  [clients.map(c=>({...c,vehicles:[]})),['vehicleForm(1,10)'],'Veículo não encontrado. Reabra o cadastro do cliente antes de editar.'],
+  [[],['vehicleForm(1,10)','vehicleForm(1)'],'Cliente não encontrado. Reabra a lista antes de cadastrar ou editar um veículo.']
+ ]){
+  await replace(values);const before=await availabilityState(p);
+  for(const action of actions){
+   await p.click('#modal button[onclick="'+action+'"]');await p.waitText('#toast',message);
+   assert.equal(await p.driver.executeScript('return document.querySelectorAll("#vf").length'),0);
+   assert.equal(await p.text('#modal .modalbody'),shown);
+   assert.deepEqual(await availabilityState(p),before);
+   assert.deepEqual(await p.driver.executeScript('return window.__qaVehicleErrors01'),[]);
+  }
+ }
+ await replace(clients);const before=await availabilityState(p);
+ await p.click('#modal button[onclick="vehicleForm(1,10)"]');await p.element('#vf');
+ assert.equal(await (await p.element('#vf [name="plate"]')).getAttribute('value'),'DEF1G23');
+ assert.equal(await (await p.element('#vf [name="model"]')).getAttribute('value'),'Carro QA');
+ await p.click('#modal button[aria-label="Fechar"]');
+ assert.deepEqual(await availabilityState(p),before);
+ assert.deepEqual(await p.driver.executeScript('return window.__qaVehicleErrors01'),[]);
+});
