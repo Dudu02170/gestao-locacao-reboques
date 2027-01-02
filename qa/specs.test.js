@@ -1523,3 +1523,24 @@ scenario('formulario de veiculo recusa cliente ou veiculo ausente e recupera sem
  assert.deepEqual(await availabilityState(p),before);
  assert.deepEqual(await p.driver.executeScript('return window.__qaVehicleErrors01'),[]);
 });
+
+scenario('editar cliente de cadastro antigo avisa ausencia e recupera sem gravar',async p=>{
+ await open(p);await p.click('[data-page="clientes"]');await p.click('button[onclick="clientDetail(1)"]');
+ const shown=await p.text('#modal .modalbody'),clients=await p.driver.executeScript('return structuredClone(state.clients)');
+ const replace=async value=>assert.equal(await p.driver.executeAsyncScript('const done=arguments[arguments.length-1],next=structuredClone(state);next.clients=arguments[0];window.rvCloud.save(next).then(()=>{state=next;render();done("ok")},e=>done(String(e)));',value),'ok');
+ await p.driver.executeScript('window.__qaClientErrors02=[];window.addEventListener("error",e=>window.__qaClientErrors02.push(e.message));');
+ await replace([]);const before=await availabilityState(p);
+ await p.click('#modal button[onclick="clientForm(1)"]');
+ await p.waitText('#toast','Cliente não encontrado. Reabra a lista antes de editar os dados.');
+ assert.equal(await p.driver.executeScript('return document.querySelectorAll("#cf").length'),0);
+ assert.equal(await p.text('#modal .modalbody'),shown);
+ assert.deepEqual(await availabilityState(p),before);
+ assert.deepEqual(await p.driver.executeScript('return window.__qaClientErrors02'),[]);
+ await replace(clients);const restored=await availabilityState(p);
+ await p.click('#modal button[onclick="clientForm(1)"]');await p.element('#cf');
+ assert.equal(await (await p.element('#cf [name="name"]')).getAttribute('value'),'Cliente QA');
+ assert.equal(await (await p.element('#cf [name="phone"]')).getAttribute('value'),'51911112222');
+ await p.click('#modal button[aria-label="Fechar"]');
+ assert.deepEqual(await availabilityState(p),restored);
+ assert.deepEqual(await p.driver.executeScript('return window.__qaClientErrors02'),[]);
+});

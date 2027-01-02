@@ -283,3 +283,12 @@ vehicleForm acessava c.name quando o cliente não existia e abria edição vazia
 Aceitação: um Selenium novo remove explicitamente veículo e cliente após abrir cadastro, confere três recusas, ausência de erro/formulário e estado/escritas completos intactos; restaura a fixture e reabre edição com placa/modelo originais, sem gravar. Os 74 Selenium e 31 Node anteriores preservados; 75 Selenium previstos. Conferir Actions/logs no PR #3.
 
 Guarda apenas na abertura, sem proteção transacional posterior. Chrome/cloud em memória, sem Firebase/SDK/autorização/concorrência ou pagamento reais, backend Java, migração, dependência ou envio externo. Branch fix/saldo-legado para qa/test-automation, dependente do #1 aberto; PR #2 independente preservado; fora da main.
+
+
+## 02/01/2027 — Edição com cliente ausente
+
+clientForm acessava c.name sem conferir a busca. O botão Editar dados de um cadastro antigo lançava TypeError se o cliente fosse removido. Agora informa para reabrir a lista antes de editar, preservando o detalhe aberto e sem recriar cliente ou gravar.
+
+Aceitação: um Selenium novo remove explicitamente o cliente da fixture após abrir o cadastro, confere aviso, ausência de exceção/formulário e estado/gravações completos intactos; restaura a fixture e reabre a edição com nome e telefone originais, sem gravar. Os 75 Selenium e 31 Node anteriores ficam intactos; 76 Selenium previstos. Sonda do handler real reproduz a falha antes da correção; conferir CI e logs no PR #3.
+
+Limites: guarda na abertura, sem proteção transacional posterior. Chrome/cloud em memória com dados fictícios, sem Firebase, SDK, autorização ou concorrência reais. Sem backend Java, migração, dependência ou envio externo. Branch fix/saldo-legado para qa/test-automation, dependente do #1 aberto; PR #2 independente preservado; fora da main.
